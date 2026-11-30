@@ -23,6 +23,15 @@ Demo jogável de corrida de galgos virtuais, feita para análise jurídica do mo
 - **Tab bar e bottom sheet** no celular, com ícones de linha (padrões do Mobbin)
 - **Rodapé tipográfico** gigante (footer.design) e transições entre telas com entrada escalonada (60fps.design)
 
+### Versão 5: linguagem visual própria
+Referências de grandes estúdios aplicadas:
+- **Riot Games (Valorant):** contraste alto, botão principal em vermelho-sinal, texto branco-osso, formas simples
+- **Supercell (Clash Royale):** ação principal dominante, botões com profundidade e três estados
+- **Cygames (Umamusume):** atributos com nota em letra, de G a S
+- **EA Sports FC:** cartas dos galgos por material (bronze, prata, ouro, especial)
+
+Paleta grafite de pista com as seis cores oficiais dos boxes, tipografia de placar de estádio (Big Shoulders Display + Barlow) e Início com o programa da noite em formato de quadro de provas.
+
 O progresso fica salvo no navegador.
 
 ## Rodar
