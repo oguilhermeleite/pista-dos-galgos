@@ -14,6 +14,15 @@ Demo jogável de corrida de galgos virtuais, feita para análise jurídica do mo
 - **Instalações** do canil com obras (vagas, pista de treino, clínica, cozinha)
 - Aba **Fluxo do dinheiro** com as taxas da plataforma e o extrato da sessão
 
+### Versão 3: polimento com referências de design
+- **Início** estilo landing: hero tipográfico com corrida 2D animada (câmera acompanhando), próxima prova, faixa rolante com o programa, "Como funciona" e resumo do canil
+- **Fundo mesh + grão** animado (inspirado em backgrounds.supply e no shader background do beUI)
+- **Pilha de notificações** que dá para arrastar e dispensar, e **saldo com contador animado** (beUI Toast Stack e Number Animation)
+- **Ilha dinâmica** com status ao vivo da corrida (beUI Dynamic Island)
+- **Abertura de pacote** com cartas que viram, brilho por raridade e faíscas (beUI Morphing Modal)
+- **Tab bar e bottom sheet** no celular, com ícones de linha (padrões do Mobbin)
+- **Rodapé tipográfico** gigante (footer.design) e transições entre telas com entrada escalonada (60fps.design)
+
 O progresso fica salvo no navegador.
 
 ## Rodar
