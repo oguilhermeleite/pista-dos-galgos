@@ -15,7 +15,7 @@ import { $, fmt } from '../util.js';
 
 export const VIEWS={inicio:vInicio,canil:vCanil,perfil:vPerfil,programa:vPrograma,live:vLive,leilao:vLeilao,pacotes:vPacotes,instalacoes:vInst,kennel:vKennel};
 
-export const NAV=[["inicio","Início"],["canil","Meu canil"],["programa","Programa"],["live","Ao vivo"],["leilao","Leilão"],["pacotes","Pacotes"],["instalacoes","Instalações"],["kennel","Perfil do canil"]];
+export const NAV=[["inicio","Início"],["canil","Meu canil"],["programa","Programa"],["live","Ao vivo"],["leilao","Mercado"],["pacotes","Pacotes"],["instalacoes","Instalações"],["kennel","Perfil do canil"]];
 
 export function render(){
   if(S.view!=="live"){finishInBackground();clearLive()}
@@ -36,7 +36,7 @@ export let ENTER=false;
 export function goView(v){if(PUB)clearPub();if(v==="mais"){openSheet();return}if(v==="live"&&!S.open)return;closeSheet();S.view=v;ENTER=true;const go=()=>{render();window.scrollTo(0,0)};
   if(document.startViewTransition&&!matchMedia("(prefers-reduced-motion: reduce)").matches&&!LIVE){try{document.startViewTransition(go)}catch(e){go()}}else go()}
 
-export function renderTabbar(){const tb=$("#tabbar");if(!tb)return;const items=[["inicio","Início"],["canil","Canil"],["programa","Programa"],S.open?["live","Ao vivo"]:["leilao","Leilão"],["mais","Mais"]];const cur=S.view==="perfil"?"canil":S.view;const inMore=!items.some(([k])=>k===cur);
+export function renderTabbar(){const tb=$("#tabbar");if(!tb)return;const items=[["inicio","Início"],["canil","Canil"],["programa","Programa"],S.open?["live","Ao vivo"]:["leilao","Mercado"],["mais","Mais"]];const cur=S.view==="perfil"?"canil":S.view;const inMore=!items.some(([k])=>k===cur);
   tb.innerHTML=items.map(([k,l])=>`<button data-nav="${k}" aria-current="${k===cur||(k==="mais"&&inMore)}">${ico(k,22)}${k==="live"?'<span class="tb-live"></span>':""}${l}</button>`).join("")}
 
 export function openSheet(){const items=NAV.filter(([k])=>k!=="live"||S.open);$("#sheetWrap").innerHTML=`<div id="sheetBg" data-act="sheetclose"></div><div id="sheet" role="dialog" aria-label="Todas as seções"><div class="grab"></div><div class="sheet-items">${items.map(([k,l])=>`<button data-nav="${k}" aria-current="${S.view===k}">${ico(k,24)}<span>${l}</span></button>`).join("")}</div><div class="sheet-foot"><span>Saldo <b style="color:var(--ink)">${fmt(S.cr)} CR</b> · noite ${S.dia}</span><button class="btn sm" data-nav="kennel">Perfil do canil</button></div></div>`;

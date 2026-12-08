@@ -1,5 +1,5 @@
 import { COATS, PACKS, RARK, STATS } from '../../data/constants.js';
-import { capacidade, grade, lv, nota, tier } from '../../game/dogs.js';
+import { capacidade, grade, lv, nota, tier, ocupadas } from '../../game/dogs.js';
 import { S } from '../../game/state.js';
 import { ico, rkv, toast, xShare } from '../feedback.js';
 import { thumbs } from '../thumbs.js';
@@ -18,7 +18,7 @@ export function sparks(card){const r=card.getBoundingClientRect(),ov=$("#packOv"
 export function closePack(){const ov=$("#packOv");ov.hidden=true;ov.innerHTML=""}
 
 export function vPacotes(){
-  return`<div class="sect"><div><div class="eyebrow">Loja oficial</div><h1 class="h-serif h-l">Pacotes de filhotes</h1><p class="lead">Cada pacote sorteia galgos com raridade e atributos aleatórios. As chances estão abertas em cada pacote. Seu canil tem ${S.dogs.length} de ${capacidade()} vagas.</p></div></div>
+  return`<div class="sect"><div><div class="eyebrow">Loja oficial</div><h1 class="h-serif h-l">Pacotes de filhotes</h1><p class="lead">Cada pacote sorteia galgos com raridade e atributos aleatórios. As chances estão abertas em cada pacote. Seu canil tem ${ocupadas()} de ${capacidade()} vagas.</p></div></div>
   <div class="packs">${PACKS.map(p=>`<div class="pack ${p.id==="campeao"?"prem":""}"><div class="eyebrow">${p.qtd} galgo${p.qtd>1?"s":""} por pacote</div><div class="ph">${p.nome}</div><div class="odds">${Object.entries(p.odds).map(([k,v])=>`<span class="r-${k}">${k}</span><span>${v}%</span>`).join("")}</div><div class="row" style="justify-content:space-between;align-items:center;margin-top:auto"><span class="price">${fmt(p.preco)} CR</span><button class="btn gold" data-pack="${p.id}">Abrir pacote</button></div></div>`).join("")}</div>
   ${S.lastPack.length?`<div class="eyebrow" style="margin-bottom:10px">Último pacote</div><div class="grid g-dogs">${S.lastPack.map((id,k)=>{const d=S.dogs.find(x=>x.id===id);return d?`<article class="card dogcard reveal" style="animation-delay:${k*.15}s" data-open="${d.id}"><div class="dc-top" data-tier="${tier(d)}"><canvas data-thumb="${d.coat}" width="100" height="64"></canvas><div><div class="dc-name">${esc(d.nome)}</div><div class="dc-sub"><span class="r-${d.rar}">${d.rar}</span> · ${COATS[d.coat].n}</div></div><div class="dc-n"><b>${nota(d)}</b><span>nota</span></div></div><div class="stats">${STATS.map(([k,f])=>`<div class="st"><span>${f}</span><div class="bar"><i style="width:${d.s[k]}%"></i></div>${rkv(d.s[k])}</div>`).join("")}</div></article>`:""}).join("")}</div>`:""}`;
 }

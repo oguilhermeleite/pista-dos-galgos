@@ -36,7 +36,7 @@ export function simulateRace(seed,entries,opts){
   const L=opts.dist,piso=opts.piso,fd=FATOR_DIST[L]??Math.pow(480/L,.35);
   const rng=mulberry32((seed^FLUXO.corrida)>>>0);
   const N=entries.length,h=SIM_DT;
-  const st=entries.map(e=>({pos:0,v:0,e:100,n:0,bump:0,done:false,t:0,r50:0,r75:0,m:instrMods(e.ins)}));
+  const st=entries.map(e=>{const m=instrMods(e.ins),T=new Set(e.traits||[]);if(T.has("puxador"))m.start+=.03;if(T.has("folego"))m.drain*=.93;return{pos:0,v:0,e:100,n:0,bump:0,done:false,t:0,r50:0,r75:0,m,T}});
   const order=[],bumps=[],pos=[],vel=[];
   let t=0,step=0,fimEm=null;
   const grava=()=>{pos.push(st.map(s=>r3(s.pos)));vel.push(st.map(s=>r3(s.v)))};
@@ -56,9 +56,11 @@ export function simulateRace(seed,entries,opts){
       if(e.distIdeal===L)v*=1.012;
       if(e.handlerBonus)v*=e.handlerBonus;
       if(s.pos>L*.78)v*=1+d.for/2200;
+      // características conquistadas
+      if(s.T.size){if(s.T.has("chegada")&&s.pos>L*.78)v*=1.018;if(s.T.has("lama")&&piso==="Pesado")v*=1.015;if(s.T.has("podio"))v*=1.004}
       // os dois sorteios por passo acontecem sempre, na mesma ordem, para a sequência não desalinhar
       const ruido=rng(),esbarra=rng();
-      s.n+=(ruido-.5)*h*2.2;s.n*=.992;v*=1+s.n*(.075-d.foc/1800);
+      s.n+=(ruido-.5)*h*2.2;s.n*=.992;v*=1+s.n*(.075-(d.foc+(s.T.has("frio")?12:0))/1800);
       if(m.rail&&s.bump<=0&&esbarra<.0012){s.bump=.9;bumps.push({t:r3(t),i})}
       if(s.bump>0){s.bump-=h;v*=.83}
       s.v+=(v-s.v)*Math.min(1,h*3.2);s.pos+=s.v*h;

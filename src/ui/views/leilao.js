@@ -1,5 +1,6 @@
 import { CFG, COATS, PLAYERS, STATS } from '../../data/constants.js';
-import { capacidade, estilo, nota, valor } from '../../game/dogs.js';
+import { capacidade, estilo, grade, nota, ocupadas, tier, valor } from '../../game/dogs.js';
+import { ALUGUEL, TRAITS, nivelGalgo, tituloGalgo } from '../../game/career.js';
 import { S, log, save } from '../../game/state.js';
 import { render } from '../app.js';
 import { rkv, setBal, toast } from '../feedback.js';
@@ -7,9 +8,9 @@ import { $, esc, fmt, pick, ri, rnd } from '../../util.js';
 
 export function vLeilao(){
   const a=S.auction;
-  return`<div class="sect"><div><div class="eyebrow">Pregão aberto · Noite ${S.dia}</div><h1 class="h-serif h-l">Leilão de galgos</h1><p class="lead">Lotes do criador oficial e de outros jogadores. Cada lance novo estende o relógio. Toda venda paga ${CFG.taxaVenda*100}% de taxa do pregão, descontada de quem vende.</p></div><div class="push"><button class="btn" data-act="novoslotes" ${a&&!a.done?"disabled":""}>Novos lotes</button></div></div>
+  return`<div class="sect"><div><div class="eyebrow">Pregão aberto · Noite ${S.dia}</div><h1 class="h-serif h-l">Mercado</h1><p class="lead">Lotes do criador oficial e de outros jogadores. Cada lance novo estende o relógio. Toda venda paga ${CFG.taxaVenda*100}% de taxa do pregão, descontada de quem vende.</p></div><div class="push"><button class="btn" data-act="novoslotes" ${a&&!a.done?"disabled":""}>Novos lotes</button></div></div>
   <div class="lgrid"><div class="grid">${S.lots.length?S.lots.map(l=>`<button class="lot" data-lot="${l.id}" aria-pressed="${a&&a.lotId===l.id}"><canvas data-thumb="${l.dog.coat}" width="64" height="44"></canvas><div style="min-width:0"><b>${esc(l.dog.nome)}</b><small><span class="r-${l.dog.rar}">${l.dog.rar}</span> · ${l.dog.sexo} · ${l.dog.idade} anos · nota ${nota(l.dog)}</small><br><small>Vendedor: ${l.seller==="voce"?"você":esc(l.seller)}</small></div><div style="text-align:right"><small>Lance inicial</small><div class="price" style="font-size:16px">${fmt(l.base)}</div></div></button>`).join(""):`<div class="empty">Sem lotes agora. Peça novos lotes.</div>`}</div>
-  <div class="card" id="ring"></div></div>`;
+  <div class="card" id="ring"></div></div>${vAluguel()}`;
 }
 
 export function renderRing(){
@@ -44,7 +45,7 @@ export function endAuction(){
   if(!a.leader){a.msg="Sem lances acima do inicial. O lote volta para a lista.";}
   else if(a.leader==="voce"){
     if(S.cr<a.bid){a.msg="Saldo insuficiente para pagar o lance. Lote cancelado."}
-    else if(S.dogs.length>=capacidade()){a.msg="Seu canil está cheio. Amplie em Instalações. Lote cancelado."}
+    else if(ocupadas()>=capacidade()){a.msg="Seu canil está cheio. Amplie em Instalações. Lote cancelado."}
     else{log("Arremate no leilão",`${lot.dog.nome} de ${lot.seller}`,-a.bid,lot.seller==="Criador oficial"?"loja":"mercado",lot.seller==="Criador oficial"?a.bid:Math.round(a.bid*CFG.taxaVenda));
       if(lot.seller!=="Criador oficial")S.ledger[0].plat=Math.round(a.bid*CFG.taxaVenda);
       lot.dog.owner="voce";lot.dog.id=++S.uid;S.dogs.push(lot.dog);S.lots=S.lots.filter(l=>l.id!==lot.id);a.msg=`Arrematado! ${lot.dog.nome} é seu por ${fmt(a.bid)} CR.`}
@@ -54,4 +55,14 @@ export function endAuction(){
   }
   if(!a.leader&&lot.seller==="voce"){S.lots=S.lots.filter(l=>l.id!==lot.id);lot.dog.owner="voce";S.dogs.push(lot.dog);a.msg="Ninguém deu lance. Seu galgo voltou para o canil."}
   save();setBal();if(S.view==="leilao")render();
+}
+
+// aluguel: galgo de outro canil corre ${ALUGUEL.corridas} provas oficiais por você; parte do prêmio vai para o dono
+export function vAluguel(){
+  const al=S.dogs.filter(d=>d.aluguel).length;
+  return`<div class="sect" style="margin:32px 0 14px"><div><h2 class="h-serif h-l">Aluguel de galgos</h2><p class="lead">Corra com o galgo de outro canil por ${ALUGUEL.corridas} provas oficiais, sem pagar nada antes. O dono fica com ${Math.round(ALUGUEL.parteDono*100)}% dos prêmios e você com o resto, além dos pontos de ranking. Alugados agora: ${al}/${ALUGUEL.maxAlugados}.</p></div><div class="push"><button class="btn" data-act="novasofertas">Novas ofertas</button></div></div>
+  <div class="grid g-dogs">${(S.rentOffers||[]).map(o=>{const d=o.dog;return`<article class="card"><div class="dc-top" data-tier="${tier(d)}"><canvas data-thumb="${d.coat}" width="100" height="64"></canvas><div style="min-width:0"><div class="dc-name">${esc(d.nome)}</div><div class="dc-sub"><span class="r-${d.rar}">${d.rar}</span> · nível ${nivelGalgo(d.xp).n}</div>${tituloGalgo(d)?`<div class="dc-title">${tituloGalgo(d)}</div>`:""}</div><div class="dc-n"><b>${nota(d)}</b><span>Grade ${grade(d).g}</span></div></div>
+    <div class="traits" style="margin-top:10px">${d.traits.map(t=>`<span class="trait">${TRAITS.find(x=>x.id===t).nome}</span>`).join("")}</div>
+    <p class="dc-sub" style="margin:10px 0">Dono: <b>${esc(o.dono)}</b> · ${d.vit} vitórias em ${d.corr} corridas</p>
+    <button class="btn gold sm" data-alugar="${o.id}" ${al>=ALUGUEL.maxAlugados?"disabled":""}>Alugar por ${ALUGUEL.corridas} provas</button></article>`}).join("")||'<div class="empty">Sem ofertas agora.</div>'}</div>`;
 }

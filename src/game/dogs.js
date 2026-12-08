@@ -29,7 +29,10 @@ export function lv(k){const f=S.fac[k];return f.ate>S.dia?f.lvl-1:f.lvl}
 
 export function capacidade(){return 2+lv("canil")*2}
 
-export function status(d){if(d.fat>CFG.fadigaMax)return["bad","Precisa descansar"];if(d.hoje>=CFG.corridasDia)return["warn","Correu o limite hoje"];if(entryOf(d))return["gold","Inscrito"];return["ok","Pronto para correr"]}
+// galgos próprios ocupam vaga; alugados não
+export function ocupadas(){return S.dogs.filter(d=>!d.aluguel).length}
+
+export function status(d){if(d.fat>CFG.fadigaMax)return["bad","Precisa descansar"];if(d.emprestado)return["gold","Emprestado esta noite"];if((d.en??100)<50)return["warn","Sem energia para prova oficial"];if(entryOf(d))return["gold","Inscrito"];return["ok","Pronto para correr"]}
 
 export function entryOf(d){return S.races.find(r=>r.status!=="fim"&&r.mine.some(m=>m.dogId===d.id))}
 

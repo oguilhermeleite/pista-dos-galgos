@@ -7,6 +7,7 @@ import { lenStr, mkSt, sampleTimeline, simulateRace } from './sim.js';
 import { render } from '../ui/app.js';
 import { island, setBal, toast, trapBg, trapEl, xShare } from '../ui/feedback.js';
 import { PONTOS, ganhaXp, missao, pontua } from '../game/progress.js';
+import { ALUGUEL, registrarCorrida } from '../game/career.js';
 import { vPrograma } from '../ui/views/programa.js';
 import { $, clamp, esc, fmt, pick, ri, rnd } from '../util.js';
 
@@ -31,7 +32,7 @@ export function prepareRace(r){
 
 // Converte as raias da prova nas entradas puras que a simulação aceita.
 export function buildEntries(lanes){
-  return lanes.map(l=>({lane:l.lane,s:{...l.dog.s},cond:l.dog.cond,afi:l.dog.afi,fat:l.dog.fat,ins:{...l.ins},handlerBonus:l.handlerBonus,pisoPref:pisoPref(l.dog),distIdeal:distIdeal(l.dog)}));
+  return lanes.map(l=>({lane:l.lane,s:{...l.dog.s},cond:l.dog.cond,afi:l.dog.afi,fat:l.dog.fat,ins:{...l.ins},handlerBonus:l.handlerBonus,pisoPref:pisoPref(l.dog),distIdeal:distIdeal(l.dog),traits:[...(l.dog.traits||[])]}));
 }
 
 // Roda a simulação uma vez e guarda o resultado; a cena só reproduz.
@@ -148,7 +149,9 @@ export function commentary(lead){
 export function finishRace(){
   const Lv=LIVE,r=Lv.r,lanes=Lv.lanes,ord=Lv.order;
   const times=ord.map(i=>Lv.st[i].t*1.47);
-  const pot=r.fee*6,rake=pot*CFG.rakeCorrida,liq=pot-rake;S.plat.corrida+=rake;S.premios+=liq;
+  const am=!!r.amistoso;const pot=am?0:r.fee*6,rake=pot*CFG.rakeCorrida,liq=pot-rake;S.plat.corrida+=rake;S.premios+=liq;
+  // prêmio de galgo alugado: parte vai para o dono
+  const pagar=(d,v,txt)=>{if(d.aluguel){const dono=Math.round(v*d.aluguel.parte);log("Prêmio",`${txt} (alugado de ${d.aluguel.dono}, ${Math.round(d.aluguel.parte*100)}% para o dono)`,v-dono);return v-dono}log("Prêmio",txt,v);return v};
   const msgs=[];const w=lanes[ord[0]],s2=lanes[ord[1]];
   lanes.forEach((l,i)=>{const p=ord.indexOf(i)+1;const st=Lv.st[i];
     let c=st.r50<=2?"Largou bem":st.r50>=5?"Largada lenta":"Largada regular";
@@ -156,20 +159,23 @@ export function finishRace(){
     if(Lv.said["b"+i])c+=", esbarrou na cerca";
     l.dog.corr=(l.dog.corr||0)+1;if(p===1)l.dog.vit=(l.dog.vit||0)+1;
     l.dog.forma=(p+"-"+(l.dog.forma||"")).split("-").slice(0,3).join("-");
+    if(l.mine&&am){const d=l.dog;d.fat=clamp(d.fat+6,0,100);d.hist.unshift({dia:S.dia,pista:r.pista,dist:r.dist,grade:"Amistoso",piso:r.piso,pos:p,tempo:times[p-1].toFixed(2),coment:c});d.hist=d.hist.slice(0,30);msgs.push(`${d.nome} chegou em ${p}º no amistoso.`);msgs.push(...registrarCorrida(d,{oficial:false,pos:p,grade:r.grade,piso:r.piso,dist:r.dist,r50:st.r50,r75:st.r75}));return}
     if(l.mine){const d=l.dog;d.hoje++;d.fat=clamp(d.fat+ri(22,32)*(l.ins.esf==="Forçar"?1.25:l.ins.esf==="Poupar"?.75:1),0,100);d.afi=clamp(d.afi+(p<=3?4:2),0,100);d.cond=clamp(d.cond-ri(3,7),40,100);
       d.hist.unshift({dia:S.dia,pista:r.pista,dist:r.dist,grade:r.grade,piso:r.piso,pos:p,tempo:times[p-1].toFixed(2),coment:c});d.hist=d.hist.slice(0,30);
-      if(p===1){log("Prêmio",`1º lugar · ${r.grade} ${r.dist}m · ${d.nome}`,liq*CFG.premio1);msgs.push(`${d.nome} venceu! Prêmio de <b>${fmt(liq*CFG.premio1)} CR</b>.`)}
-      else if(p===2){log("Prêmio",`2º lugar · ${r.grade} ${r.dist}m · ${d.nome}`,liq*CFG.premio2);msgs.push(`${d.nome} chegou em 2º. Prêmio de <b>${fmt(liq*CFG.premio2)} CR</b>.`)}
-      else msgs.push(`${d.nome} chegou em ${p}º lugar.`)}});
+      if(p===1){const v=pagar(d,liq*CFG.premio1,`1º lugar · ${r.grade} ${r.dist}m · ${d.nome}`);msgs.push(`${d.nome} venceu! Prêmio de <b>${fmt(v)} CR</b>${d.aluguel?" (sua parte do aluguel)":""}.`)}
+      else if(p===2){const v=pagar(d,liq*CFG.premio2,`2º lugar · ${r.grade} ${r.dist}m · ${d.nome}`);msgs.push(`${d.nome} chegou em 2º. Prêmio de <b>${fmt(v)} CR</b>${d.aluguel?" (sua parte do aluguel)":""}.`)}
+      else msgs.push(`${d.nome} chegou em ${p}º lugar.`);
+      msgs.push(...registrarCorrida(d,{oficial:true,pos:p,grade:r.grade,piso:r.piso,dist:r.dist,r50:st.r50,r75:st.r75}));
+      if(d.aluguel){d.aluguel.restam--;if(d.aluguel.restam<=0){d._devolver=true;msgs.push(`${d.nome} completou o aluguel e volta para ${d.aluguel.dono}.`)}else msgs.push(`Restam ${d.aluguel.restam} corridas do aluguel de ${d.nome}.`)}}});
   // seus galgos: missão, XP e pontos do ranking da semana
-  lanes.forEach((l,i)=>{if(!l.mine)return;const p=ord.indexOf(i)+1;missao("corrida");ganhaXp(15+(p===1?20:p<=3?8:0));const pts=PONTOS[p]||0;if(pts){pontua(pts);msgs.push(`${l.dog.nome} somou <b>+${pts} pontos</b> no ranking da semana.`)}});
+  lanes.forEach((l,i)=>{if(!l.mine||am)return;const p=ord.indexOf(i)+1;missao("corrida");ganhaXp(15+(p===1?20:p<=3?8:0));const pts=PONTOS[p]||0;if(pts){pontua(pts);msgs.push(`${l.dog.nome} somou <b>+${pts} pontos</b> no ranking da semana.`)}});
   // palpite grátis: só vale pontos de ranking
-  if(r.palpite!=null){const pp=ord.map(i=>lanes[i].lane).indexOf(r.palpite)+1;
+  if(r.palpite!=null&&!am){const pp=ord.map(i=>lanes[i].lane).indexOf(r.palpite)+1;
     if(pp===1){pontua(PONTOS.palpiteVencedor);ganhaXp(10);msgs.push(`Palpite certo no box ${r.palpite+1}: <b>+${PONTOS.palpiteVencedor} pontos</b> no ranking.`)}
     else if(pp<=3){pontua(PONTOS.palpitePodio);msgs.push(`Seu palpite (box ${r.palpite+1}) chegou em ${pp}º, no pódio: <b>+${PONTOS.palpitePodio} pontos</b>.`)}
     else msgs.push(`Seu palpite no box ${r.palpite+1} chegou em ${pp}º.`)}
   r.res={seed:r.seed,order:ord.map(i=>lanes[i].lane),times:times.map(t=>t.toFixed(2)),margins:ord.map((i,k)=>k?lenStr((Lv.st[i].t-Lv.st[ord[k-1]].t)*(r.dist/Lv.st[i].t)):""),comment:`${w.dog.nome} vence em ${times[0].toFixed(2)}s, ${lenStr((Lv.st[ord[1]].t-Lv.st[ord[0]].t)*(r.dist/Lv.st[ord[1]].t))} à frente de ${s2.dog.nome}.`,msgs,dogs:lanes.map(l=>({lane:l.lane,dog:JSON.parse(JSON.stringify(l.dog)),mine:l.mine,owner:l.owner}))};
-  r.status="fim";save();
+  r.status="fim";S.dogs=S.dogs.filter(d=>!d._devolver);save();
   setBal();
   renderCard();renderAfter();headline(`Box ${w.lane+1} vence`);if(S.view==="live")island(`<b>Box ${w.lane+1} vence</b><small>${esc(w.dog.nome)} · ${times[0].toFixed(2)}s</small>${trapEl(w.lane)}`,6000);
 }
@@ -177,8 +183,8 @@ export function finishRace(){
 export function vLive(){
   const r=S.races.find(x=>x.id===S.open);if(!r){S.view="programa";return vPrograma()}
   const prize=r.fee*6*(1-CFG.rakeCorrida)*CFG.premio1;
-  return`<div class="racebar"><div><div class="eyebrow">${r.status==="fim"?"Encerrada":"Ao vivo"} · Noite ${S.dia} · ${r.hora}</div><h1 class="h-serif h-l">${r.pista} · Prova ${r.grade}</h1></div>
-  <div class="tiles"><div class="tile"><span>Distância</span><b>${r.dist} m</b></div><div class="tile"><span>Piso</span><b>${r.piso}</b></div><div class="tile"><span>Prêmio 1º</span><b>${fmt(prize)}</b></div><div class="tile"><span>Corredores</span><b>6 de 6</b></div></div></div>
+  return`<div class="racebar"><div><div class="eyebrow">${r.status==="fim"?"Encerrada":"Ao vivo"} · Noite ${S.dia} · ${r.hora}</div><h1 class="h-serif h-l">${r.pista} · ${r.amistoso?"Amistoso":"Prova "+r.grade}</h1></div>
+  <div class="tiles"><div class="tile"><span>Distância</span><b>${r.dist} m</b></div><div class="tile"><span>Piso</span><b>${r.piso}</b></div><div class="tile"><span>Prêmio 1º</span><b>${r.amistoso?"Sem prêmio":fmt(prize)}</b></div><div class="tile"><span>Corredores</span><b>6 de 6</b></div></div></div>
   <div class="livegrid"><div style="min-width:0"><div class="stage" id="stage"><div class="ovl"><div class="headline off" id="headline"></div><div class="posStrip" id="posStrip" hidden></div><div class="distLeft" id="distLeft" hidden></div>
     <div class="lt off" id="lt"><div class="num"></div><div class="body"><small></small><b></b><span></span></div></div></div></div>
     <div class="ticker"><span class="eyebrow">Narração</span><p id="tick"></p></div>
