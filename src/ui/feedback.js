@@ -29,6 +29,7 @@ leilao:'<path d="M13.5 3.5l7 7-3 3-7-7z"/><path d="M10.5 9.5L4 16l2 2 6.5-6.5"/>
 pacotes:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
 instalacoes:'<path d="M3 21V10l5-3 5 3v11M13 21V6l8-3v18M2 21h20M6 13h4M6 17h4M16 9h2M16 13h2M16 17h2"/>',
 fluxo:'<ellipse cx="9" cy="6.5" rx="6" ry="2.8"/><path d="M3 6.5v5c0 1.6 2.7 2.8 6 2.8s6-1.2 6-2.8v-5M15 10c3.3 0 6 1.2 6 2.8v5c0 1.6-2.7 2.8-6 2.8s-6-1.2-6-2.8v-3"/>',
+kennel:'<path d="M4 21v-7l8-6 8 6v7z"/><path d="M9 21v-4a3 3 0 0 1 6 0v4"/><path d="M12 3v5"/><path d="M12 3l4 2-4 2"/>',
 mais:'<circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/>'};
 
 export const ico=(k,sz=18)=>`<svg class="ico" width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]||""}</svg>`;

@@ -27,10 +27,10 @@ export function genLots(){S.lots=Array.from({length:4},()=>{const seller=Math.ra
 
 export function log(tipo,desc,v,key,pv){S.cr+=v;if(key)S.plat[key]+=pv;S.ledger.unshift({dia:S.dia,tipo,desc,v,plat:key?pv:0});if(S.ledger.length>300)S.ledger.length=300}
 
-export function spend(v,tipo,desc,key){if(S.cr<v){toast("Saldo insuficiente. Use +500 de teste.");return false}log(tipo,desc,-v,key,key?v:0);return true}
+export function spend(v,tipo,desc,key){if(S.cr<v){toast("Saldo insuficiente. Ganhe CR correndo, nas missões e voltando todo dia.");return false}log(tipo,desc,-v,key,key?v:0);return true}
 
 export function novaNoite(){
-  const pend=S.races.filter(r=>r.status!=="fim"&&(r.mine.length||r.bet));pend.forEach(runHeadless);
+  const pend=S.races.filter(r=>r.status!=="fim"&&(r.mine.length||r.palpite!=null));pend.forEach(runHeadless);
   S.dia++;
   S.dogs.forEach(d=>{d.hoje=0;d.trein=0;d.cond=clamp(d.cond+ri(4,9),0,100);d.afi=clamp(d.afi-ri(0,3),40,100)});
   Object.values(S.fac).forEach(f=>{if(f.ate&&f.ate<=S.dia){f.ate=0}});const rec=15+lv("clinica")*10;S.dogs.forEach(d=>d.fat=clamp(d.fat-rec,0,100));

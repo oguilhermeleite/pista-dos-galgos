@@ -6,6 +6,7 @@ import { animDog, attach3D, buildRaceScene, camTo } from './scene3d.js';
 import { lenStr, mkSt, sampleTimeline, simulateRace } from './sim.js';
 import { render } from '../ui/app.js';
 import { island, setBal, toast, trapBg, trapEl, xShare } from '../ui/feedback.js';
+import { PONTOS, ganhaXp, missao, pontua } from '../game/progress.js';
 import { vPrograma } from '../ui/views/programa.js';
 import { $, clamp, esc, fmt, pick, ri, rnd } from '../util.js';
 
@@ -59,10 +60,6 @@ function applyReplay(Lv,dt){
 
 export function lanesOf(r){const out=[];r.mine.forEach(m=>{const d=S.dogs.find(x=>x.id===m.dogId);if(d)out.push({lane:m.lane,dog:d,mine:true,owner:"você",handler:m.handler,ins:m.ins})});r.npc.forEach(n=>out.push({lane:n.lane,dog:n.dog,mine:false,owner:n.dog.owner,handler:n.handler,ins:n.ins}));return out.sort((a,b)=>a.lane-b.lane)}
 
-export function pool(r){const p=r.crowd.slice();if(r.bet)p[r.bet.lane]+=r.bet.amt;return p}
-
-export function divid(r,i){const p=pool(r),t=p.reduce((a,b)=>a+b,0);return t*(1-CFG.rakeAposta-CFG.donoVencedor)/p[i]}
-
 export function openLive(raceId){
   const r=S.races.find(x=>x.id===raceId);if(!r)return;
   prepareRace(r);S.open=r.id;S.view="live";render();
@@ -96,7 +93,7 @@ export function say(t){const p=$("#tick");if(p)p.textContent=t}
 
 export function updateOverlay(){
   if(!LIVE)return;const{phase,r}=LIVE;
-  if(phase==="apresentacao"){headline("Apresentação");say("Os galgos desfilam antes da largada. Confira o programa e faça sua aposta.")}
+  if(phase==="apresentacao"){headline("Apresentação");say("Os galgos desfilam antes da largada. Confira o programa e dê seu palpite.")}
   if(phase==="fim"){headline("Resultado");lowerThird(null);say(r.res?r.res.comment:"")}
 }
 
@@ -164,10 +161,13 @@ export function finishRace(){
       if(p===1){log("Prêmio",`1º lugar · ${r.grade} ${r.dist}m · ${d.nome}`,liq*CFG.premio1);msgs.push(`${d.nome} venceu! Prêmio de <b>${fmt(liq*CFG.premio1)} CR</b>.`)}
       else if(p===2){log("Prêmio",`2º lugar · ${r.grade} ${r.dist}m · ${d.nome}`,liq*CFG.premio2);msgs.push(`${d.nome} chegou em 2º. Prêmio de <b>${fmt(liq*CFG.premio2)} CR</b>.`)}
       else msgs.push(`${d.nome} chegou em ${p}º lugar.`)}});
-  const p=pool(r),tot=p.reduce((a,b)=>a+b,0),rakeA=tot*CFG.rakeAposta,dono=tot*CFG.donoVencedor,dist=tot-rakeA-dono;S.plat.aposta+=rakeA;
-  if(w.mine){log("Bônus de dono","5% do pote de apostas",dono);msgs.push(`Como dono do vencedor você recebe <b>${fmt(dono)} CR</b> do pote de apostas.`)}
-  if(r.bet){if(r.bet.lane===w.lane){const g=dist*r.bet.amt/p[w.lane];log("Aposta ganha",`Box ${w.lane+1} · ${r.grade} ${r.hora}`,g);msgs.push(`Aposta certa! Você recebe <b>${fmt(g)} CR</b>.`)}else msgs.push(`Sua aposta no box ${r.bet.lane+1} não acertou.`)}
-  msgs.push(`A plataforma reteve ${fmt(rake)} CR das inscrições e ${fmt(rakeA)} CR do pote de apostas.`);
+  // seus galgos: missão, XP e pontos do ranking da semana
+  lanes.forEach((l,i)=>{if(!l.mine)return;const p=ord.indexOf(i)+1;missao("corrida");ganhaXp(15+(p===1?20:p<=3?8:0));const pts=PONTOS[p]||0;if(pts){pontua(pts);msgs.push(`${l.dog.nome} somou <b>+${pts} pontos</b> no ranking da semana.`)}});
+  // palpite grátis: só vale pontos de ranking
+  if(r.palpite!=null){const pp=ord.map(i=>lanes[i].lane).indexOf(r.palpite)+1;
+    if(pp===1){pontua(PONTOS.palpiteVencedor);ganhaXp(10);msgs.push(`Palpite certo no box ${r.palpite+1}: <b>+${PONTOS.palpiteVencedor} pontos</b> no ranking.`)}
+    else if(pp<=3){pontua(PONTOS.palpitePodio);msgs.push(`Seu palpite (box ${r.palpite+1}) chegou em ${pp}º, no pódio: <b>+${PONTOS.palpitePodio} pontos</b>.`)}
+    else msgs.push(`Seu palpite no box ${r.palpite+1} chegou em ${pp}º.`)}
   r.res={seed:r.seed,order:ord.map(i=>lanes[i].lane),times:times.map(t=>t.toFixed(2)),margins:ord.map((i,k)=>k?lenStr((Lv.st[i].t-Lv.st[ord[k-1]].t)*(r.dist/Lv.st[i].t)):""),comment:`${w.dog.nome} vence em ${times[0].toFixed(2)}s, ${lenStr((Lv.st[ord[1]].t-Lv.st[ord[0]].t)*(r.dist/Lv.st[ord[1]].t))} à frente de ${s2.dog.nome}.`,msgs,dogs:lanes.map(l=>({lane:l.lane,dog:JSON.parse(JSON.stringify(l.dog)),mine:l.mine,owner:l.owner}))};
   r.status="fim";save();
   setBal();
@@ -192,13 +192,15 @@ export function vLive(){
 
 export function renderCard(){
   const el=$("#racecard");if(!el||!LIVE)return;const r=LIVE.r;const pre=LIVE.phase==="apresentacao";const fim=r.status==="fim";
-  const rows=LIVE.lanes.map(l=>{const right=fim?`<span class="pos">${r.res.order.indexOf(l.lane)+1}º</span>`:`<span class="odd" title="Retorno estimado">${divid(r,l.lane).toFixed(2)}x</span>${pre?`<button class="btn sm" data-betlane="${l.lane}" ${r.bet&&r.bet.lane===l.lane?'style="border-color:var(--gold)"':""}>Apostar</button>`:""}`;
+  const tot=(r.crowd||[]).reduce((a,b)=>a+b,0)||1;
+  const rows=LIVE.lanes.map(l=>{const meu=r.palpite===l.lane;
+    const right=fim?`${meu?'<span class="chip gold">Palpite</span>':""}<span class="pos">${r.res.order.indexOf(l.lane)+1}º</span>`
+      :`<span class="odd" title="Palpites da torcida">${Math.round((r.crowd?r.crowd[l.lane]:0)/tot*100)}%</span>${pre?`<button class="btn sm${meu?" on":""}" data-palpite="${l.lane}" aria-pressed="${meu}">${meu?"Seu palpite":"Palpitar"}</button>`:meu?'<span class="chip gold">Palpite</span>':""}`;
     return`<div class="rc-row ${l.mine?"me":""}">${trapEl(l.lane)}<div style="min-width:0"><div class="rc-name">${esc(l.dog.nome)}</div><div class="rc-sub">${l.mine?"Seu galgo":esc(l.owner)} · ${esc(l.handler)}</div></div><div class="rc-r">${right}</div></div>`}).join("");
-  const p=pool(r),tot=p.reduce((a,b)=>a+b,0);
-  el.innerHTML=`<div class="rc-head"><h3 style="margin:0">Programa da prova</h3><span class="chip ${fim?"":"bad"}">${fim?"Resultado":pre?"Apostas abertas":"Apostas fechadas"}</span></div>${rows}
-  ${pre?`<div class="betbox"><div class="eyebrow">Sua aposta</div>${r.bet?`<p class="lead" style="margin:0">${fmt(r.bet.amt)} CR no box ${r.bet.lane+1}. Toque em outro box para trocar.</p>`:`<p class="lead" style="margin:0">Escolha o valor e toque em Apostar no box.</p>`}
-  <label class="f" for="betamt">Valor (CR)<input id="betamt" type="number" min="10" step="10" value="${r.bet?r.bet.amt:50}"></label>
-  <p class="lead" style="margin:0;font-size:12px">Pote: ${fmt(tot)} CR. Plataforma ${CFG.rakeAposta*100}%, dono do vencedor ${CFG.donoVencedor*100}%, o resto divide entre quem acertou.</p></div>`:""}`;
+  el.innerHTML=`<div class="rc-head"><h3 style="margin:0">Programa da prova</h3><span class="chip ${fim?"":pre?"ok":"bad"}">${fim?"Resultado":pre?"Palpites abertos":"Palpites fechados"}</span></div>
+  ${fim?"":'<p class="rc-note">Percentual = palpites da torcida em cada box.</p>'}${rows}
+  ${pre?`<div class="betbox"><div class="eyebrow">Palpite grátis</div><p class="lead" style="margin:0">${r.palpite!=null?`Seu palpite: box ${r.palpite+1}. Toque em outro box para trocar.`:"Escolha quem vence. Não custa nada."}</p>
+  <p class="lead" style="margin:0;font-size:12.5px">Acertou o vencedor: +${PONTOS.palpiteVencedor} pontos no ranking da semana. Acertou o pódio: +${PONTOS.palpitePodio}.</p></div>`:""}`;
 }
 
 export function renderPositions(lead){

@@ -7,7 +7,7 @@ import { $, esc, fmt, pick, ri, rnd } from '../../util.js';
 
 export function vLeilao(){
   const a=S.auction;
-  return`<div class="sect"><div><div class="eyebrow">Pregão aberto · Noite ${S.dia}</div><h1 class="h-serif h-l">Leilão de galgos</h1><p class="lead">Lotes do criador oficial e de outros jogadores. Cada lance novo estende o relógio. Em toda venda a plataforma cobra ${CFG.taxaVenda*100}% de quem vende.</p></div><div class="push"><button class="btn" data-act="novoslotes" ${a&&!a.done?"disabled":""}>Novos lotes</button></div></div>
+  return`<div class="sect"><div><div class="eyebrow">Pregão aberto · Noite ${S.dia}</div><h1 class="h-serif h-l">Leilão de galgos</h1><p class="lead">Lotes do criador oficial e de outros jogadores. Cada lance novo estende o relógio. Toda venda paga ${CFG.taxaVenda*100}% de taxa do pregão, descontada de quem vende.</p></div><div class="push"><button class="btn" data-act="novoslotes" ${a&&!a.done?"disabled":""}>Novos lotes</button></div></div>
   <div class="lgrid"><div class="grid">${S.lots.length?S.lots.map(l=>`<button class="lot" data-lot="${l.id}" aria-pressed="${a&&a.lotId===l.id}"><canvas data-thumb="${l.dog.coat}" width="64" height="44"></canvas><div style="min-width:0"><b>${esc(l.dog.nome)}</b><small><span class="r-${l.dog.rar}">${l.dog.rar}</span> · ${l.dog.sexo} · ${l.dog.idade} anos · nota ${nota(l.dog)}</small><br><small>Vendedor: ${l.seller==="voce"?"você":esc(l.seller)}</small></div><div style="text-align:right"><small>Lance inicial</small><div class="price" style="font-size:16px">${fmt(l.base)}</div></div></button>`).join(""):`<div class="empty">Sem lotes agora. Peça novos lotes.</div>`}</div>
   <div class="card" id="ring"></div></div>`;
 }

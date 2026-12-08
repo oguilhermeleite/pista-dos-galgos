@@ -9,6 +9,8 @@ import { renderRing, startAuction } from './ui/views/leilao.js';
 import { closePack, flipCard, openPack } from './ui/views/pacotes.js';
 import { ENTRY, handlersFor } from './ui/views/programa.js';
 import { $, clamp, fmt, pick, ri, rnd } from './util.js';
+import { checkStreak, ensureProgress, missao, resgatar } from './game/progress.js';
+import { clearPub, decodeKennel, setPub } from './ui/views/kennel.js';
 
 document.addEventListener("click",e=>{
   const t=e.target.closest("button,[data-open],[data-act]");if(!t)return;const ds=t.dataset;
@@ -22,9 +24,7 @@ document.addEventListener("click",e=>{
   if(ds.phand){ENTRY.handler=+ds.phand;render();return}
   if(ds.cam&&LIVE){LIVE.cam=ds.cam;t.parentElement.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b===t));return}
   if(ds.spd&&LIVE){LIVE.speed=+ds.spd;t.parentElement.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b===t));return}
-  if(ds.betlane&&LIVE){const r=LIVE.r,lane=+ds.betlane,amt=Math.round(+($("#betamt")||{}).value||0);if(amt<10){toast("Aposta mínima: 10 CR");return}
-    if(r.bet)log("Aposta trocada",`Devolução box ${r.bet.lane+1}`,r.bet.amt);
-    if(!spend(amt,"Aposta",`Box ${lane+1} · ${r.grade} ${r.hora}`,null)){r.bet=null;renderCard();return}r.bet={lane,amt};save();setBal();renderCard();toast(`${fmt(amt)} CR no box ${lane+1}`);return}
+  if(ds.palpite!=null&&LIVE&&LIVE.phase==="apresentacao"){const r=LIVE.r,lane=+ds.palpite;r.palpite=lane;missao("palpite");save();renderCard();toast(`Palpite no box ${lane+1}`);return}
   if(ds.oferta&&LIVE){const r=LIVE.r,x=r.res.dogs.find(d=>d.lane===+ds.oferta);if(!x)return;if(S.dogs.length>=capacidade()){toast("Canil cheio. Amplie em Instalações.");return}
     const preco=Math.round(valor(x.dog)*rnd(1.05,1.3)/10)*10;if(Math.random()<.35){toast(`${x.owner} recusou a oferta de ${fmt(preco)} CR`);t.disabled=true;return}
     if(!spend(preco,"Compra por oferta",`${x.dog.nome} de ${x.owner}`,null))return;const fee=Math.round(preco*CFG.taxaVenda);S.plat.mercado+=fee;S.ledger[0].plat=fee;
@@ -39,10 +39,13 @@ document.addEventListener("click",e=>{
   if(a==="sheetclose"){closeSheet();return}
   if(a==="pkall"){document.querySelectorAll(".pcard").forEach((c,i)=>setTimeout(()=>flipCard(c),i*220));t.remove();return}
   if(a==="pkclose"){closePack();if(ds.go)goView(ds.go);return}
-  if(a==="topup"){log("Recarga de teste","Créditos fictícios",500);toast("+500 CR de teste");if(LIVE){setBal();save()}else render()}
+  if(a==="resgatar"){if(resgatar(ds.m))render();return}
+  if(a==="kname"){const v=($("#kname").value||"").trim().slice(0,40);if(!v){toast("Dê um nome ao canil");return}S.kennel=v;toast("Nome salvo");render();return}
+  if(a==="kcopy"){const inp=$("#klink");navigator.clipboard.writeText(inp.value).then(()=>toast("Link copiado")).catch(()=>{inp.select();toast("Selecione e copie o link")});return}
+  if(a==="pubjogar"){clearPub();goView("inicio");return}
   if(a==="novodia"){novaNoite();render()}
   if(a==="racao"&&d){if(!spend(CFG.racao,"Ração",d.nome,"loja"))return;const k=pick(STATS);const g=ri(1,1+lv("cozinha"));d.s[k[0]]=Math.min(100,d.s[k[0]]+g);d.cond=clamp(d.cond+3,0,100);toast(`${d.nome}: +${g} ${k[1]}`);render()}
-  if(a==="treino"&&d){const k=ds.k;if(!spend(CFG.treino,"Treino",`${d.nome} · ${STATS.find(s=>s[0]===k)[1]}`,"servicos"))return;d.trein++;d.fat=clamp(d.fat+10,0,100);const gain=Math.round(ri(22,34)*(1+(lv("pista")-1)*.08));d.prog[k]=(d.prog[k]||0)+gain;let msg=`Progresso +${gain}%`;if(d.prog[k]>=100){d.prog[k]-=100;d.s[k]=Math.min(100,d.s[k]+3);msg=`${STATS.find(s=>s[0]===k)[1]} subiu +3!`}toast(msg);render()}
+  if(a==="treino"&&d){const k=ds.k;if(!spend(CFG.treino,"Treino",`${d.nome} · ${STATS.find(s=>s[0]===k)[1]}`,"servicos"))return;d.trein++;d.fat=clamp(d.fat+10,0,100);const gain=Math.round(ri(22,34)*(1+(lv("pista")-1)*.08));d.prog[k]=(d.prog[k]||0)+gain;missao("treino");let msg=`Progresso +${gain}%`;if(d.prog[k]>=100){d.prog[k]-=100;d.s[k]=Math.min(100,d.s[k]+3);msg=`${STATS.find(s=>s[0]===k)[1]} subiu +3!`}toast(msg);render()}
   if(a==="leiloar"&&d){if(S.auction&&!S.auction.done){toast("Termine o pregão atual primeiro");return}const lot={id:++S.uid,dog:d,seller:"voce",base:Math.round(valor(d)*.7/10)*10};S.dogs=S.dogs.filter(x=>x!==d);S.lots.unshift(lot);S.view="leilao";startAuction(lot)}
   if(a==="inscrever"){const r=S.races.find(x=>x.id===+ds.id);const dog=S.dogs.find(x=>x.id===ENTRY.dog);if(!r||!dog)return;const h=handlersFor(r)[ENTRY.handler];
     if(S.cr<r.fee+h.fee){toast("Saldo insuficiente");return}
@@ -59,6 +62,9 @@ document.addEventListener("change",e=>{const k=e.target.dataset.ins;if(k){ENTRY.
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeSheet();if(!$("#packOv").hidden)closePack()}if(e.key==="Enter"&&e.target.dataset&&e.target.dataset.open){e.target.click()}});
 
 if(!load())fresh();
+ensureProgress();
+{const sq=checkStreak();if(sq)setTimeout(()=>toast(sq.count>1?`${sq.count} dias seguidos: +${sq.cr} CR`:`Bem-vindo de volta: +${sq.cr} CR`),900)}
+{const q=new URLSearchParams(location.search).get("canil");if(q){const p=decodeKennel(q);if(p)setPub(p)}}
 
 if(S.view==="live"&&!S.races.some(r=>r.id===S.open))S.view="programa";
 

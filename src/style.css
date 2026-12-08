@@ -472,3 +472,40 @@ table.t td.n,.odd,.st .v,.meter span b{font-family:var(--body);font-variant-nume
   .b-s em{display:none}
   .hero-h{font-size:clamp(46px,14vw,64px)}
 }
+
+/* ===== v6: palpite, missões, ranking, perfil do canil ===== */
+.btn.sm.on{border-color:var(--red);color:var(--ink);background:rgba(255,70,85,.12)}
+.rc-note{margin:0 0 6px;font-size:12px;color:var(--mute)}
+.home-sec.trio{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px;align-items:start}
+.ms-row{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line2)}
+.ms-row b{display:block;font-weight:700}.ms-row span{font-size:12.5px;color:var(--mute)}
+.ms-row.pago{opacity:.55}
+.ms-i{display:grid;place-items:center;width:34px;height:34px;border-radius:4px;background:var(--bg2);border:1px solid var(--line);color:var(--sand)}
+.lvl{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;margin-top:12px;font:700 13px var(--cond);letter-spacing:.04em;text-transform:uppercase}
+.lvl small{font:600 12px var(--body);color:var(--mute);text-transform:none;letter-spacing:0}
+.lvl .track i,.kn-xp i{background:var(--sand)}
+.rk-row{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 4px;border-bottom:1px solid var(--line2)}
+.rk-row:last-of-type{border-bottom:0}
+.rk-p{font:800 16px var(--serif);color:var(--mute);text-align:center}
+.rk-row:nth-child(-n+4) .rk-p{color:var(--sand)}
+.rk-n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.rk-row b{font:800 18px var(--serif)}
+.rk-row.me{background:rgba(255,70,85,.08);border-radius:3px}.rk-row.me .rk-n{color:var(--ink)}.rk-row.me .rk-p{color:var(--red)}
+.rk-gap{text-align:center;color:var(--dim);line-height:1}
+.kn-head{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.kn-head>div:last-child{flex:1;min-width:240px}
+.kn-badge{display:grid;place-items:center;width:84px;height:84px;border-radius:6px;background:var(--panel);border:1px solid var(--line);color:var(--sand);flex:none}
+.kn-xp{max-width:420px;margin-top:10px;height:8px}
+.pub-band{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 14px;margin-bottom:18px;border:1px solid var(--line);border-left:3px solid var(--sand);border-radius:4px;background:var(--bg2);font-size:13.5px;color:var(--mute)}
+
+/* ===== v6: polimento ===== */
+.map{background:#1c2619}
+.lot canvas,.pick canvas{background:radial-gradient(circle,#3a3f47,transparent 75%);border-radius:4px}
+.rc-name{white-space:normal;line-height:1.1}
+@media (max-width:700px){
+  .racebar .tiles{display:grid;grid-template-columns:1fr 1fr;width:100%;margin-left:0}
+  .b-row{grid-template-columns:66px minmax(0,1fr) 40px auto}
+  .b-h{font-size:21px}
+  .ms-row{grid-template-columns:32px minmax(0,1fr) auto}
+}
+.callout{border:1px solid var(--line);border-left:1px solid var(--line);background:var(--bg2);border-radius:4px}

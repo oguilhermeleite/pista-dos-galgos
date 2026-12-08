@@ -1,5 +1,5 @@
 
-export const CFG={rakeCorrida:.10,premio1:.70,premio2:.30,rakeAposta:.10,donoVencedor:.05,taxaVenda:.05,corridasDia:2,treinosDia:2,racao:30,treino:45,fadigaMax:70};
+export const CFG={rakeCorrida:.10,premio1:.70,premio2:.30,taxaVenda:.05,corridasDia:2,treinosDia:2,racao:30,treino:45,fadigaMax:70};
 
 export const STATS=[["vel","Velocidade"],["est","Estamina"],["for","Força"],["res","Resistência"],["lar","Largada"],["foc","Foco"]];
 
@@ -37,4 +37,4 @@ export const TIERN={bronze:"Bronze",prata:"Prata",ouro:"Ouro",especial:"Especial
 
 export const RARK={Comum:0,Raro:1,"Épico":2,"Lendário":3};
 
-export const SITE="https://oguilhermeleite.github.io/pista-dos-galgos/";
+export const SITE="https://pista-dos-galgos.vercel.app/";

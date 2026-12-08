@@ -4,16 +4,18 @@ import { S } from '../../game/state.js';
 import { trapEl } from '../feedback.js';
 import { dogMeters } from './canil.js';
 import { $, esc, fmt } from '../../util.js';
+import { MISSOES, nivel, ranking } from '../../game/progress.js';
+import { ico } from '../feedback.js';
 
 export function vInicio(){
   const next=S.races.find(r=>r.status!=="fim");const best=[...S.dogs].sort((a,b)=>nota(b)-nota(a))[0];const vit=S.dogs.reduce((a,d)=>a+(d.vit||0),0);
   const items=S.races.map(r=>`<span class="mq-i"><b>${r.hora}</b>${esc(r.pista)} · ${r.grade} · ${r.dist} m${r.res?` · <em>vence o box ${r.res.order[0]+1}</em>`:` · piso ${r.piso.toLowerCase()}`}</span>`).join("");
   const steps=[["pacotes","Abra um pacote","Cada pacote sorteia galgos com raridade e seis atributos.","pacotes"],["canil","Treine e cuide","Ração, treino por atributo e descanso entre as noites.","canil"],["programa","Inscreva na prova","Escolha a grade, o tratador e as instruções de largada.","programa"],["live","Assista em 3D","Câmera de TV, narração e resultado com tempos.","programa"]];
   return`<section class="hero"><canvas id="heroRun" aria-hidden="true"></canvas><div class="hero-in"><div class="hero-copy"><div class="eyebrow">Noite ${S.dia} · ${S.races.length} provas no programa</div><h1 class="hero-h">Pista dos Galgos</h1><p class="lead">Corridas de galgos virtuais em 3D. Monte seu canil, treine cada galgo e dispute as provas da noite. Demo com créditos fictícios, sem dinheiro real.</p><div class="row" style="margin-top:18px"><button class="btn gold" data-nav="programa">Ver programa da noite</button><button class="btn ghost" data-nav="pacotes">Abrir um pacote</button></div></div>
-  ${next?`<aside class="hero-next"><div class="eyebrow">Próxima prova</div><div class="hn-time">${next.hora}</div><div class="h-serif h-m">${esc(next.pista)}</div><p class="lead" style="margin:2px 0 10px">Grade ${next.grade} · ${next.dist} m · piso ${next.piso.toLowerCase()}</p><div class="hn-traps">${[0,1,2,3,4,5].map(trapEl).join("")}</div><div class="row" style="margin-top:12px"><button class="btn gold sm" data-live="${next.id}">Assistir e apostar</button><button class="btn sm" data-nav="programa">Inscrever galgo</button></div></aside>`:`<aside class="hero-next"><div class="eyebrow">Noite encerrada</div><p class="lead">Todas as provas já correram.</p><button class="btn gold sm" data-act="novodia" style="margin-top:10px">Começar a próxima noite</button></aside>`}</div></section>
+  ${next?`<aside class="hero-next"><div class="eyebrow">Próxima prova</div><div class="hn-time">${next.hora}</div><div class="h-serif h-m">${esc(next.pista)}</div><p class="lead" style="margin:2px 0 10px">Grade ${next.grade} · ${next.dist} m · piso ${next.piso.toLowerCase()}</p><div class="hn-traps">${[0,1,2,3,4,5].map(trapEl).join("")}</div><div class="row" style="margin-top:12px"><button class="btn gold sm" data-live="${next.id}">Assistir e palpitar</button><button class="btn sm" data-nav="programa">Inscrever galgo</button></div></aside>`:`<aside class="hero-next"><div class="eyebrow">Noite encerrada</div><p class="lead">Todas as provas já correram.</p><button class="btn gold sm" data-act="novodia" style="margin-top:10px">Começar a próxima noite</button></aside>`}</div></section>
   <section class="home-sec"><div class="sect" style="margin-bottom:12px"><div><h2 class="h-serif h-l">Programa da noite</h2><p class="lead">${S.races.filter(r=>r.status!=="fim").length} provas abertas · primeira largada às ${S.races[0].hora}</p></div><div class="push"><button class="btn" data-nav="programa">Programa completo</button></div></div>
   <div class="board">${S.races.map(r=>`<button class="b-row" data-live="${r.id}"><span class="b-h">${r.hora}</span><span class="b-p">${esc(r.pista)}<small>piso ${r.piso.toLowerCase()}</small></span><span class="b-g">${r.grade}</span><span class="b-d">${r.dist} m</span><span class="b-s">${r.res?`${trapEl(r.res.order[0])}<em>venceu</em>`:r.mine.length?'<em class="b-me">seu galgo corre</em>':'<em>aberta</em>'}</span></button>`).join("")}</div></section>
-  <section class="home-sec two"><div class="card"><h3>Seu canil hoje</h3><div class="kpis" style="margin:0"><div class="tile"><span>Galgos</span><b>${S.dogs.length}/${capacidade()}</b></div><div class="tile"><span>Vitórias</span><b>${vit}</b></div><div class="tile"><span>Saldo</span><b>${fmt(S.cr)}</b></div></div></div>
+  <section class="home-sec trio">${missoesCard()}${rankingCard()}
   ${best?`<div class="card dogcard" data-open="${best.id}" tabindex="0"><h3>Seu melhor galgo</h3><div class="dc-top" data-tier="${tier(best)}"><canvas data-thumb="${best.coat}" width="72" height="48"></canvas><div style="min-width:0"><div class="dc-name">${esc(best.nome)}</div><div class="dc-sub"><span class="r-${best.rar}">${best.rar}</span> · grade ${grade(best).g}</div></div><div class="dc-n"><b>${nota(best)}</b><span>nota</span></div></div>${dogMeters(best)}</div>`:`<div class="card"><h3>Seu melhor galgo</h3><p class="lead">Você ainda não tem galgos. Abra um pacote para começar.</p></div>`}</section>`;
 }
 
@@ -60,4 +62,19 @@ export function startHero(){
     R.forEach(r=>{const y=ty+12+r.lane*(h-ty-24)/6;const sc=Math.max(.9,h/230)*(.82+r.lane*.05);const px=(r.b+Math.sin(t/1000*r.f+r.o)*.09)*w;r.ph+=dt*(red?0:17);heroDog(x,px,y,r.coat,r.ph,sc,r.lane)});
     if(!red)HERO=requestAnimationFrame(frame)};
   HERO=requestAnimationFrame(frame);
+}
+
+function missoesCard(){
+  const lv=nivel();
+  return`<div class="card"><div class="rc-head"><h3 style="margin:0">Missões da noite</h3><span class="chip gold" title="Dias seguidos jogando">${S.streak.count} ${S.streak.count===1?"dia":"dias"} seguidos</span></div>
+  ${MISSOES.map(m=>{const p=Math.min(m.meta,S.miss.prog[m.id]||0),feita=p>=m.meta,pago=S.miss.pago[m.id];
+    return`<div class="ms-row${pago?" pago":""}"><span class="ms-i">${ico(m.ic,20)}</span><div style="min-width:0"><b>${m.nome}</b><span>+${m.cr} CR · +${m.xp} XP</span></div>${pago?'<span class="chip ok">Resgatada</span>':feita?`<button class="btn gold sm" data-act="resgatar" data-m="${m.id}">Resgatar</button>`:`<span class="chip">${p}/${m.meta}</span>`}</div>`}).join("")}
+  <div class="lvl"><span>Nível ${lv.n}</span><div class="track"><i style="width:${Math.round(lv.rest/lv.need*100)}%"></i></div><small>${lv.rest}/${lv.need} XP</small></div></div>`;
+}
+function rankingCard(){
+  const L=ranking(),me=L.findIndex(x=>x.voce);
+  const row=(x,i)=>`<div class="rk-row${x.voce?" me":""}"><span class="rk-p">${i+1}</span><span class="rk-n">${esc(x.nome)}</span><b>${x.pts}</b></div>`;
+  return`<div class="card"><div class="rc-head"><h3 style="margin:0">Ranking da semana</h3><button class="btn ghost sm" data-nav="kennel">Seu perfil</button></div>
+  ${L.slice(0,10).map(row).join("")}${me>=10?`<div class="rk-gap">…</div>${row(L[me],me)}`:""}
+  <p class="rc-note" style="margin-top:10px">Pontos por chegada (10/6/4) e palpites certos. Zera toda segunda. Rivais simulados até abrir o modo comunidade.</p></div>`;
 }
