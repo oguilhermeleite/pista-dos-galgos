@@ -1,8 +1,9 @@
 import { CFG, GRADES, HANDLERS, LANEZ, PLAYERS, STATS, TRAPS } from '../data/constants.js';
 import { distIdeal, gi, makeDog, nota, pisoPref, rollRar } from '../game/dogs.js';
+import { FLUXO, mulberry32, novaSemente } from './rng.js';
 import { S, log, save } from '../game/state.js';
 import { animDog, attach3D, buildRaceScene, camTo } from './scene3d.js';
-import { lenStr, mkSt } from './sim.js';
+import { lenStr, mkSt, sampleTimeline, simulateRace } from './sim.js';
 import { render } from '../ui/app.js';
 import { island, setBal, toast, trapBg, trapEl, xShare } from '../ui/feedback.js';
 import { vPrograma } from '../ui/views/programa.js';
@@ -12,16 +13,48 @@ export let LIVE=null;
 
 export function clearLive(){LIVE=null}
 
+// Monta o grid da prova a partir da semente: rivais, tratadores, instruções e sorteio dos boxes.
 export function prepareRace(r){
+  if(r.seed==null)r.seed=novaSemente();
+  const g=mulberry32((r.seed^FLUXO.grid)>>>0);
   if(!r.npc){
-    const G=GRADES[gi(r.grade)];const band=G.min?G.min+ri(0,7):ri(36,44);
+    const G=GRADES[gi(r.grade)];const band=G.min?G.min+ri(0,7,g):ri(36,44,g);
     r.npc=[];const free=6-r.mine.length;
-    for(let i=0;i<free;i++){const d=makeDog(rollRar({Comum:40,Raro:40,"Épico":16,"Lendário":4}),pick(PLAYERS),band+ri(-4,4));r.npc.push({dog:d,handler:pick(HANDLERS)[0],ins:{lar:pick(["Explosiva","Normal","Normal","Segurar"]),esf:pick(["Normal","Normal","Forçar","Poupar"]),pos:pick(["Livre","Colar na cerca","Por fora"])}})}
-    // sorteio dos boxes
-    const lanes=[...Array(6).keys()].sort(()=>Math.random()-.5);let k=0;
-    r.mine.forEach(m=>m.lane=lanes[k++]);r.npc.forEach(n=>n.lane=lanes[k++]);
+    for(let i=0;i<free;i++){const d=makeDog(rollRar({Comum:40,Raro:40,"Épico":16,"Lendário":4},g),pick(PLAYERS,g),band+ri(-4,4,g),g);r.npc.push({dog:d,handler:pick(HANDLERS,g)[0],ins:{lar:pick(["Explosiva","Normal","Normal","Segurar"],g),esf:pick(["Normal","Normal","Forçar","Poupar"],g),pos:pick(["Livre","Colar na cerca","Por fora"],g)}})}
+    // sorteio dos boxes (Fisher-Yates com a semente)
+    const lanes=[0,1,2,3,4,5];for(let i=5;i>0;i--){const j=Math.floor(g()*(i+1));[lanes[i],lanes[j]]=[lanes[j],lanes[i]]}
+    let k=0;r.mine.forEach(m=>m.lane=lanes[k++]);r.npc.forEach(n=>n.lane=lanes[k++]);
   }
-  if(!r.crowd){const L=lanesOf(r);r.crowd=Array(6).fill(0);L.forEach(l=>r.crowd[l.lane]=Math.round(rnd(60,200)*(nota(l.dog)/55)**3.2))}
+  if(!r.crowd){const L=lanesOf(r);r.crowd=Array(6).fill(0);L.forEach(l=>r.crowd[l.lane]=Math.round(rnd(60,200,g)*(nota(l.dog)/55)**3.2))}
+}
+
+// Converte as raias da prova nas entradas puras que a simulação aceita.
+export function buildEntries(lanes){
+  return lanes.map(l=>({lane:l.lane,s:{...l.dog.s},cond:l.dog.cond,afi:l.dog.afi,fat:l.dog.fat,ins:{...l.ins},handlerBonus:l.handlerBonus,pisoPref:pisoPref(l.dog),distIdeal:distIdeal(l.dog)}));
+}
+
+// Roda a simulação uma vez e guarda o resultado; a cena só reproduz.
+function computeResult(Lv){
+  if(Lv.res)return Lv.res;
+  if(Lv.lanes.some(l=>l.handlerBonus==null))setBonus(Lv.r,Lv.lanes);
+  const res=simulateRace(Lv.r.seed,buildEntries(Lv.lanes),{dist:Lv.r.dist,piso:Lv.r.piso});
+  res.raw.forEach((t,i)=>{Lv.st[i].t=t;Lv.st[i].r50=res.r50[i];Lv.st[i].r75=res.r75[i]});
+  Lv.res=res;return res;
+}
+
+// Pula direto para o fim (corrida sem tela ou saída da transmissão).
+function finishFromResult(Lv){
+  const res=computeResult(Lv);
+  Lv.order=[...res.finishOrder];Lv.st.forEach(s=>s.done=true);res.bumps.forEach(b=>Lv.said["b"+b.i]=1);
+}
+
+// Avança a reprodução da timeline em dt segundos.
+function applyReplay(Lv,dt){
+  const res=Lv.res;Lv.raceT+=dt;
+  const smp=sampleTimeline(res.timeline,Lv.raceT);
+  Lv.st.forEach((s,i)=>{s.pos=smp.pos[i];s.v=smp.v[i];s.ph+=dt*s.v*.85});
+  while(Lv.order.length<res.finishOrder.length){const i=res.finishOrder[Lv.order.length];if(Lv.raceT>=res.raw[i]){Lv.st[i].done=true;Lv.order.push(i)}else break}
+  res.bumps.forEach(b=>{if(Lv.raceT>=b.t&&!Lv.said["b"+b.i]){Lv.said["b"+b.i]=1;say(`Esbarrão na cerca! Box ${Lv.lanes[b.i].lane+1} perde terreno.`)}});
 }
 
 export function lanesOf(r){const out=[];r.mine.forEach(m=>{const d=S.dogs.find(x=>x.id===m.dogId);if(d)out.push({lane:m.lane,dog:d,mine:true,owner:"você",handler:m.handler,ins:m.ins})});r.npc.forEach(n=>out.push({lane:n.lane,dog:n.dog,mine:false,owner:n.dog.owner,handler:n.handler,ins:n.ins}));return out.sort((a,b)=>a.lane-b.lane)}
@@ -48,9 +81,9 @@ export function initLive(){
 
 export function setBonus(r,lanes){lanes.forEach(l=>{const m=r.mine.find(x=>x.dogId===l.dog.id);l.handlerBonus=m?m.hb:1.01})}
 
-export function runHeadless(r){prepareRace(r);const lanes=lanesOf(r);setBonus(r,lanes);const keep=LIVE;LIVE={r,lanes,phase:"correndo",st:mkSt(lanes),order:[],said:{},raceT:0,o:null};while(LIVE.order.length<6&&LIVE.raceT<300)simStep(1/60);finishRace();LIVE=keep}
+export function runHeadless(r){prepareRace(r);const lanes=lanesOf(r);setBonus(r,lanes);const keep=LIVE;LIVE={r,lanes,phase:"correndo",st:mkSt(lanes),order:[],said:{},raceT:0,o:null};finishFromResult(LIVE);finishRace();LIVE=keep}
 
-export function finishInBackground(){const Lv=LIVE;if(!Lv||!(Lv.phase==="boxes"||Lv.phase==="correndo"))return;Lv.phase="correndo";Lv.o=null;while(Lv.order.length<6&&Lv.raceT<300)simStep(1/60);finishRace();const w=Lv.lanes[Lv.order[0]];toast(`Prova das ${Lv.r.hora} encerrada: ${w.dog.nome} venceu`)}
+export function finishInBackground(){const Lv=LIVE;if(!Lv||!(Lv.phase==="boxes"||Lv.phase==="correndo"))return;Lv.phase="correndo";Lv.o=null;finishFromResult(Lv);finishRace();const w=Lv.lanes[Lv.order[0]];toast(`Prova das ${Lv.r.hora} encerrada: ${w.dog.nome} venceu`)}
 
 export function headline(txt){const h=$("#headline");if(!h)return;if(!txt){h.classList.add("off");return}h.textContent=txt;h.classList.remove("off")}
 
@@ -82,12 +115,11 @@ export function liveTick(dt){
     if(o){o.dogs.forEach((g,i)=>{g.position.set(-1.1,0,LANEZ(Lv.lanes[i].lane));g.rotation.y=0;animDog(g,Lv.st[i].ph+=dt*2,.2,true)});camTo(o.cam,8,2.4,9,-1,.7,0,dt,3);o.lure.position.x=-40+Lv.boxT*30}
     if(Lv.boxT>1.6&&!Lv.said.go){Lv.said.go=1;headline("Largaram!");say("Os boxes abrem e a lebre passa. Largaram!")}
     if(o&&Lv.boxT>1.6)o.doors.forEach(d=>d.rotation.z=Math.max(-1.45,d.rotation.z-dt*6));
-    if(Lv.boxT>1.75){Lv.phase="correndo";Lv.raceT=0}
+    if(Lv.boxT>1.75){Lv.phase="correndo";Lv.raceT=0;computeResult(Lv)}
     return;
   }
   if(Lv.phase==="correndo"||Lv.phase==="desacelera"){
-    const steps=Math.ceil(dt/(1/60));const h=dt/steps;
-    for(let k=0;k<steps;k++)simStep(h);
+    computeResult(Lv);applyReplay(Lv,dt);
     const lead=Math.max(...Lv.st.map(s=>s.pos));
     if(o){
       o.dogs.forEach((g,i)=>{const s=Lv.st[i];g.position.x=s.pos-1.1;const amp=clamp(s.v/22,.15,1);animDog(g,s.ph,amp,s.v<8)});
@@ -106,28 +138,6 @@ export function liveTick(dt){
     return;
   }
   if(Lv.phase==="fim"&&o){o.dogs.forEach((g,i)=>{animDog(g,Lv.st[i].ph+=dt*1.5,.12,true)});const fx=L+24;camTo(o.cam,fx-4,2.6,11,fx+4,.6,0,dt,1.5)}
-}
-
-export function simStep(h){
-  const Lv=LIVE,r=Lv.r,L=r.dist;Lv.raceT+=h;
-  Lv.lanes.forEach((l,i)=>{const s=Lv.st[i],d=l.dog.s,m=s.mods;
-    if(s.done){s.v=Math.max(0,s.v-h*7);s.pos+=s.v*h;s.ph+=h*s.v*.85;return}
-    let v=17.5+d.vel*.12;
-    if(s.pos<60){const f=s.pos/60;v*=.5+f*.5+(d.lar/380+m.start)*(1-f)}
-    s.e-=Math.max(.05,(1.32-d.est/95-d.res/240)*m.drain)*.21*s.v*h*(480/L)**.35;
-    if(s.e<45)v*=.79+Math.max(0,s.e)/215;
-    v*=.86+.14*(l.dog.cond||95)/100;v*=.955+.045*(l.dog.afi||70)/100;v*=1-(l.dog.fat||0)/460;v*=m.speed;
-    if(r.piso==="Pesado")v*=.985+d.for/4000;if(r.piso===pisoPref(l.dog))v*=1.012;if(distIdeal(l.dog)===L)v*=1.012;
-    if(l.handlerBonus)v*=l.handlerBonus;
-    if(s.pos>L*.78)v*=1+d.for/2200;
-    s.n+=(Math.random()-.5)*h*2.2;s.n*=.992;v*=1+s.n*(.075-d.foc/1800);
-    if(m.rail&&s.bump<=0&&Math.random()<.0012){s.bump=.9;if(!Lv.said["b"+i]){Lv.said["b"+i]=1;say(`Esbarrão na cerca! Box ${l.lane+1} perde terreno.`)}}
-    if(s.bump>0){s.bump-=h;v*=.83}
-    s.v+=(v-s.v)*Math.min(1,h*3.2);s.pos+=s.v*h;s.ph+=h*s.v*.85;
-    if(!s.r50&&s.pos>=50)s.r50=Lv.st.filter(x=>x.pos>=50&&x!==s).length+1;
-    if(!s.r75&&s.pos>=L*.75)s.r75=Lv.st.filter(x=>x.pos>=L*.75&&x!==s).length+1;
-    if(s.pos>=L){s.done=true;s.t=Lv.raceT-(s.pos-L)/Math.max(1,s.v);Lv.order.push(i)}
-  });
 }
 
 export function commentary(lead){
@@ -158,7 +168,7 @@ export function finishRace(){
   if(w.mine){log("Bônus de dono","5% do pote de apostas",dono);msgs.push(`Como dono do vencedor você recebe <b>${fmt(dono)} CR</b> do pote de apostas.`)}
   if(r.bet){if(r.bet.lane===w.lane){const g=dist*r.bet.amt/p[w.lane];log("Aposta ganha",`Box ${w.lane+1} · ${r.grade} ${r.hora}`,g);msgs.push(`Aposta certa! Você recebe <b>${fmt(g)} CR</b>.`)}else msgs.push(`Sua aposta no box ${r.bet.lane+1} não acertou.`)}
   msgs.push(`A plataforma reteve ${fmt(rake)} CR das inscrições e ${fmt(rakeA)} CR do pote de apostas.`);
-  r.res={order:ord.map(i=>lanes[i].lane),times:times.map(t=>t.toFixed(2)),margins:ord.map((i,k)=>k?lenStr((Lv.st[i].t-Lv.st[ord[k-1]].t)*(r.dist/Lv.st[i].t)):""),comment:`${w.dog.nome} vence em ${times[0].toFixed(2)}s, ${lenStr((Lv.st[ord[1]].t-Lv.st[ord[0]].t)*(r.dist/Lv.st[ord[1]].t))} à frente de ${s2.dog.nome}.`,msgs,dogs:lanes.map(l=>({lane:l.lane,dog:JSON.parse(JSON.stringify(l.dog)),mine:l.mine,owner:l.owner}))};
+  r.res={seed:r.seed,order:ord.map(i=>lanes[i].lane),times:times.map(t=>t.toFixed(2)),margins:ord.map((i,k)=>k?lenStr((Lv.st[i].t-Lv.st[ord[k-1]].t)*(r.dist/Lv.st[i].t)):""),comment:`${w.dog.nome} vence em ${times[0].toFixed(2)}s, ${lenStr((Lv.st[ord[1]].t-Lv.st[ord[0]].t)*(r.dist/Lv.st[ord[1]].t))} à frente de ${s2.dog.nome}.`,msgs,dogs:lanes.map(l=>({lane:l.lane,dog:JSON.parse(JSON.stringify(l.dog)),mine:l.mine,owner:l.owner}))};
   r.status="fim";save();
   setBal();
   renderCard();renderAfter();headline(`Box ${w.lane+1} vence`);if(S.view==="live")island(`<b>Box ${w.lane+1} vence</b><small>${esc(w.dog.nome)} · ${times[0].toFixed(2)}s</small>${trapEl(w.lane)}`,6000);

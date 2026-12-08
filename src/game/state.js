@@ -1,3 +1,4 @@
+import { novaSemente } from '../race/rng.js';
 import { GRADES, KEY, PISOS, PLAYERS, TRACKS } from '../data/constants.js';
 import { lv, makeDog, rollRar, valor } from './dogs.js';
 import { runHeadless } from '../race/live.js';
@@ -19,7 +20,7 @@ export function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){
 
 export function genDay(){
   S.races=Array.from({length:8},(_,i)=>{const G=GRADES[[5,4,4,3,3,2,1,0][i]];const m=30+i*15;
-    return{id:++S.uid,hora:`${18+Math.floor(m/60)}:${String(m%60).padStart(2,"0")}`,pista:pick(TRACKS),dist:pick([380,480,480,525]),grade:G.g,fee:G.fee,piso:pick(PISOS),mine:[],npc:null,crowd:null,bet:null,status:"aberta",res:null}});
+    return{id:++S.uid,hora:`${18+Math.floor(m/60)}:${String(m%60).padStart(2,"0")}`,pista:pick(TRACKS),dist:pick([380,480,480,525]),grade:G.g,fee:G.fee,piso:pick(PISOS),seed:novaSemente(),mine:[],npc:null,crowd:null,bet:null,status:"aberta",res:null}});
 }
 
 export function genLots(){S.lots=Array.from({length:4},()=>{const seller=Math.random()<.5?"Criador oficial":pick(PLAYERS);const d=makeDog(rollRar({Comum:30,Raro:42,"Épico":22,"Lendário":6}),seller);return{id:++S.uid,dog:d,seller,base:Math.round(valor(d)*rnd(.55,.75)/10)*10}})}

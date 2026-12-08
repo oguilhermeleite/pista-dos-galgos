@@ -2,12 +2,13 @@ import { CFG, COATS, GRADES, N1, N2, RAR, STATS } from '../data/constants.js';
 import { S } from './state.js';
 import { clamp, pick, ri, rnd } from '../util.js';
 
-export function rollRar(odds){let r=Math.random()*100;for(const[k,v]of Object.entries(odds)){if((r-=v)<=0)return k}return"Comum"}
+export function rollRar(odds,g=Math.random){let r=g()*100;for(const[k,v]of Object.entries(odds)){if((r-=v)<=0)return k}return"Comum"}
 
-export function makeDog(rar,owner,band){
-  const r=RAR[rar],s={};STATS.forEach(([k])=>s[k]=ri(r.min,r.max));
-  if(band){const n=nota({s});const shift=band-n;STATS.forEach(([k])=>s[k]=clamp(Math.round(s[k]+shift+rnd(-3,3)),20,96))}
-  return{id:S?++S.uid:1,nome:pick(N1)+" "+pick(N2),rar,owner,s,sexo:pick(["Macho","Fêmea"]),idade:ri(2,4),coat:ri(0,COATS.length-1),fat:0,cond:ri(88,100),afi:ri(60,80),hoje:0,trein:0,prog:{},hist:[],vit:0,corr:0,forma:Array.from({length:3},()=>ri(1,6)).join("-")};
+// g: gerador opcional. Com a semente da prova, o grid sai igual em todo aparelho.
+export function makeDog(rar,owner,band,g){
+  const r=RAR[rar],s={};STATS.forEach(([k])=>s[k]=ri(r.min,r.max,g));
+  if(band){const n=nota({s});const shift=band-n;STATS.forEach(([k])=>s[k]=clamp(Math.round(s[k]+shift+rnd(-3,3,g)),20,96))}
+  return{id:S?++S.uid:1,nome:pick(N1,g)+" "+pick(N2,g),rar,owner,s,sexo:pick(["Macho","Fêmea"],g),idade:ri(2,4,g),coat:ri(0,COATS.length-1,g),fat:0,cond:ri(88,100,g),afi:ri(60,80,g),hoje:0,trein:0,prog:{},hist:[],vit:0,corr:0,forma:Array.from({length:3},()=>ri(1,6,g)).join("-")};
 }
 
 export function nota(d){const s=d.s;return Math.round(s.vel*.3+s.est*.18+s.for*.1+s.res*.14+s.lar*.14+s.foc*.14)}

@@ -1,11 +1,12 @@
 
 export const $=s=>document.querySelector(s);
 
-export const rnd=(a,b)=>a+Math.random()*(b-a);
+// g: gerador opcional (ex.: mulberry32). Sem g, usa Math.random.
+export const rnd=(a,b,g=Math.random)=>a+g()*(b-a);
 
-export const ri=(a,b)=>Math.floor(rnd(a,b+1));
+export const ri=(a,b,g)=>Math.floor(rnd(a,b+1,g));
 
-export const pick=a=>a[Math.floor(Math.random()*a.length)];
+export const pick=(a,g=Math.random)=>a[Math.floor(g()*a.length)];
 
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
