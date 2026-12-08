@@ -1,0 +1,211 @@
+import { CFG, GRADES, HANDLERS, LANEZ, PLAYERS, STATS, TRAPS } from '../data/constants.js';
+import { distIdeal, gi, makeDog, nota, pisoPref, rollRar } from '../game/dogs.js';
+import { S, log, save } from '../game/state.js';
+import { animDog, attach3D, buildRaceScene, camTo } from './scene3d.js';
+import { lenStr, mkSt } from './sim.js';
+import { render } from '../ui/app.js';
+import { island, setBal, toast, trapBg, trapEl, xShare } from '../ui/feedback.js';
+import { vPrograma } from '../ui/views/programa.js';
+import { $, clamp, esc, fmt, pick, ri, rnd } from '../util.js';
+
+export let LIVE=null;
+
+export function clearLive(){LIVE=null}
+
+export function prepareRace(r){
+  if(!r.npc){
+    const G=GRADES[gi(r.grade)];const band=G.min?G.min+ri(0,7):ri(36,44);
+    r.npc=[];const free=6-r.mine.length;
+    for(let i=0;i<free;i++){const d=makeDog(rollRar({Comum:40,Raro:40,"Épico":16,"Lendário":4}),pick(PLAYERS),band+ri(-4,4));r.npc.push({dog:d,handler:pick(HANDLERS)[0],ins:{lar:pick(["Explosiva","Normal","Normal","Segurar"]),esf:pick(["Normal","Normal","Forçar","Poupar"]),pos:pick(["Livre","Colar na cerca","Por fora"])}})}
+    // sorteio dos boxes
+    const lanes=[...Array(6).keys()].sort(()=>Math.random()-.5);let k=0;
+    r.mine.forEach(m=>m.lane=lanes[k++]);r.npc.forEach(n=>n.lane=lanes[k++]);
+  }
+  if(!r.crowd){const L=lanesOf(r);r.crowd=Array(6).fill(0);L.forEach(l=>r.crowd[l.lane]=Math.round(rnd(60,200)*(nota(l.dog)/55)**3.2))}
+}
+
+export function lanesOf(r){const out=[];r.mine.forEach(m=>{const d=S.dogs.find(x=>x.id===m.dogId);if(d)out.push({lane:m.lane,dog:d,mine:true,owner:"você",handler:m.handler,ins:m.ins})});r.npc.forEach(n=>out.push({lane:n.lane,dog:n.dog,mine:false,owner:n.dog.owner,handler:n.handler,ins:n.ins}));return out.sort((a,b)=>a.lane-b.lane)}
+
+export function pool(r){const p=r.crowd.slice();if(r.bet)p[r.bet.lane]+=r.bet.amt;return p}
+
+export function divid(r,i){const p=pool(r),t=p.reduce((a,b)=>a+b,0);return t*(1-CFG.rakeAposta-CFG.donoVencedor)/p[i]}
+
+export function openLive(raceId){
+  const r=S.races.find(x=>x.id===raceId);if(!r)return;
+  prepareRace(r);S.open=r.id;S.view="live";render();
+}
+
+export function initLive(){
+  const r=S.races.find(x=>x.id===S.open);if(!r)return;
+  const lanes=lanesOf(r);
+  LIVE={r,lanes,phase:r.status==="fim"?"fim":"apresentacao",t:0,speed:1,cam:"tv",focus:0,parade:0,st:mkSt(lanes),order:[],said:{},raceT:0};
+  let o=null;
+  const ok=attach3D($("#stage"),()=>{o=buildRaceScene(r,lanes);LIVE.o=o;return{scene:o.scene,camera:o.cam,tick:liveTick}});
+  if(!ok){LIVE.o=null;const loop=t=>{if(!LIVE||LIVE.o)return;liveTick(1/60);requestAnimationFrame(loop)};requestAnimationFrame(loop)}
+  if(LIVE.phase==="fim"&&o){o.dogs.forEach((g,i)=>{g.position.x=r.dist+20+i*1.5})}
+  updateOverlay();renderCard();renderAfter();
+}
+
+export function setBonus(r,lanes){lanes.forEach(l=>{const m=r.mine.find(x=>x.dogId===l.dog.id);l.handlerBonus=m?m.hb:1.01})}
+
+export function runHeadless(r){prepareRace(r);const lanes=lanesOf(r);setBonus(r,lanes);const keep=LIVE;LIVE={r,lanes,phase:"correndo",st:mkSt(lanes),order:[],said:{},raceT:0,o:null};while(LIVE.order.length<6&&LIVE.raceT<300)simStep(1/60);finishRace();LIVE=keep}
+
+export function finishInBackground(){const Lv=LIVE;if(!Lv||!(Lv.phase==="boxes"||Lv.phase==="correndo"))return;Lv.phase="correndo";Lv.o=null;while(Lv.order.length<6&&Lv.raceT<300)simStep(1/60);finishRace();const w=Lv.lanes[Lv.order[0]];toast(`Prova das ${Lv.r.hora} encerrada: ${w.dog.nome} venceu`)}
+
+export function headline(txt){const h=$("#headline");if(!h)return;if(!txt){h.classList.add("off");return}h.textContent=txt;h.classList.remove("off")}
+
+export function lowerThird(l,extra){const el=$("#lt");if(!el)return;if(!l){el.classList.add("off");return}
+  el.querySelector(".num").textContent=l.lane+1;el.querySelector(".num").style.background=trapBg(l.lane);el.querySelector(".num").style.color=TRAPS[l.lane].fg;
+  el.querySelector("small").textContent=extra||("Box "+(l.lane+1)+" · na apresentação");el.querySelector("b").textContent=l.dog.nome;
+  el.querySelector("span").textContent=`${l.mine?"Seu galgo":"Dono: "+l.owner} · Tratador: ${l.handler} · ${l.mine?"Nota "+nota(l.dog):"Forma "+l.dog.forma}`;el.classList.remove("off")}
+
+export function say(t){const p=$("#tick");if(p)p.textContent=t}
+
+export function updateOverlay(){
+  if(!LIVE)return;const{phase,r}=LIVE;
+  if(phase==="apresentacao"){headline("Apresentação");say("Os galgos desfilam antes da largada. Confira o programa e faça sua aposta.")}
+  if(phase==="fim"){headline("Resultado");lowerThird(null);say(r.res?r.res.comment:"")}
+}
+
+export function liveTick(dt){
+  const Lv=LIVE;if(!Lv)return;const o=Lv.o,r=Lv.r,L=r.dist;
+  dt*=Lv.speed;Lv.t+=dt;
+  if(Lv.phase==="apresentacao"){
+    Lv.parade+=dt;const idx=Math.floor(Lv.parade/3.2)%6;
+    if(idx!==Lv.focus||!Lv.ltShown){Lv.focus=idx;Lv.ltShown=true;lowerThird(Lv.lanes[idx])}
+    if(o){o.dogs.forEach((g,i)=>{const s=Lv.st[i];s.ph+=dt*4;g.position.set(6+i*3.4+Math.sin(Lv.t*.45+i)*.7,0,2.4);g.rotation.y=Math.cos(Lv.t*.45+i)>=0?0:Math.PI;animDog(g,s.ph,.8,true)});
+      const g=o.dogs[idx];if(g){const tx=g.position.x,tz=g.position.z;camTo(o.cam,tx+2.3,1.15,tz+3,tx-.1,.65,tz,dt,2.2)}}
+    return;
+  }
+  if(Lv.phase==="boxes"){
+    Lv.boxT+=dt;
+    if(o){o.dogs.forEach((g,i)=>{g.position.set(-1.1,0,LANEZ(Lv.lanes[i].lane));g.rotation.y=0;animDog(g,Lv.st[i].ph+=dt*2,.2,true)});camTo(o.cam,8,2.4,9,-1,.7,0,dt,3);o.lure.position.x=-40+Lv.boxT*30}
+    if(Lv.boxT>1.6&&!Lv.said.go){Lv.said.go=1;headline("Largaram!");say("Os boxes abrem e a lebre passa. Largaram!")}
+    if(o&&Lv.boxT>1.6)o.doors.forEach(d=>d.rotation.z=Math.max(-1.45,d.rotation.z-dt*6));
+    if(Lv.boxT>1.75){Lv.phase="correndo";Lv.raceT=0}
+    return;
+  }
+  if(Lv.phase==="correndo"||Lv.phase==="desacelera"){
+    const steps=Math.ceil(dt/(1/60));const h=dt/steps;
+    for(let k=0;k<steps;k++)simStep(h);
+    const lead=Math.max(...Lv.st.map(s=>s.pos));
+    if(o){
+      o.dogs.forEach((g,i)=>{const s=Lv.st[i];g.position.x=s.pos-1.1;const amp=clamp(s.v/22,.15,1);animDog(g,s.ph,amp,s.v<8)});
+      if(o.doors)o.doors.forEach(d=>d.rotation.z=Math.max(-1.45,d.rotation.z-dt*6));
+      o.lure.position.x=Math.max(o.lure.position.x+dt*12,lead+7);
+      const top=[...Lv.st].sort((a,b)=>b.pos-a.pos).slice(0,3);const fx=top.reduce((a,s)=>a+s.pos,0)/3;
+      o.sun.position.set(fx+20,40,25);o.sun.target.position.set(fx,0,0);
+      if(Lv.cam==="tv"){if(lead>L-28&&Lv.phase==="correndo")camTo(o.cam,L+2.5,2.1,8.5,L-3,.6,0,dt,3);else camTo(o.cam,fx-4,3.6,14.5,fx+1.5,.5,-.6,dt,4)}
+      else if(Lv.cam==="aerea")camTo(o.cam,fx-13,9.5,7,fx+5,0,0,dt,3);
+      else camTo(o.cam,fx-9,1.6,1.2,fx+4,.6,0,dt,4);
+    }
+    commentary(lead);
+    if(Lv.phase==="correndo"&&Lv.order.length===6){Lv.phase="desacelera";Lv.endT=0;finishRace()}
+    if(Lv.phase==="desacelera"){Lv.endT+=dt;if(Lv.endT>3.5){Lv.phase="fim";updateOverlay()}}
+    if(Math.floor(Lv.t*5)!==Lv.lastCard){Lv.lastCard=Math.floor(Lv.t*5);renderPositions(lead)}
+    return;
+  }
+  if(Lv.phase==="fim"&&o){o.dogs.forEach((g,i)=>{animDog(g,Lv.st[i].ph+=dt*1.5,.12,true)});const fx=L+24;camTo(o.cam,fx-4,2.6,11,fx+4,.6,0,dt,1.5)}
+}
+
+export function simStep(h){
+  const Lv=LIVE,r=Lv.r,L=r.dist;Lv.raceT+=h;
+  Lv.lanes.forEach((l,i)=>{const s=Lv.st[i],d=l.dog.s,m=s.mods;
+    if(s.done){s.v=Math.max(0,s.v-h*7);s.pos+=s.v*h;s.ph+=h*s.v*.85;return}
+    let v=17.5+d.vel*.12;
+    if(s.pos<60){const f=s.pos/60;v*=.5+f*.5+(d.lar/380+m.start)*(1-f)}
+    s.e-=Math.max(.05,(1.32-d.est/95-d.res/240)*m.drain)*.21*s.v*h*(480/L)**.35;
+    if(s.e<45)v*=.79+Math.max(0,s.e)/215;
+    v*=.86+.14*(l.dog.cond||95)/100;v*=.955+.045*(l.dog.afi||70)/100;v*=1-(l.dog.fat||0)/460;v*=m.speed;
+    if(r.piso==="Pesado")v*=.985+d.for/4000;if(r.piso===pisoPref(l.dog))v*=1.012;if(distIdeal(l.dog)===L)v*=1.012;
+    if(l.handlerBonus)v*=l.handlerBonus;
+    if(s.pos>L*.78)v*=1+d.for/2200;
+    s.n+=(Math.random()-.5)*h*2.2;s.n*=.992;v*=1+s.n*(.075-d.foc/1800);
+    if(m.rail&&s.bump<=0&&Math.random()<.0012){s.bump=.9;if(!Lv.said["b"+i]){Lv.said["b"+i]=1;say(`Esbarrão na cerca! Box ${l.lane+1} perde terreno.`)}}
+    if(s.bump>0){s.bump-=h;v*=.83}
+    s.v+=(v-s.v)*Math.min(1,h*3.2);s.pos+=s.v*h;s.ph+=h*s.v*.85;
+    if(!s.r50&&s.pos>=50)s.r50=Lv.st.filter(x=>x.pos>=50&&x!==s).length+1;
+    if(!s.r75&&s.pos>=L*.75)s.r75=Lv.st.filter(x=>x.pos>=L*.75&&x!==s).length+1;
+    if(s.pos>=L){s.done=true;s.t=Lv.raceT-(s.pos-L)/Math.max(1,s.v);Lv.order.push(i)}
+  });
+}
+
+export function commentary(lead){
+  const Lv=LIVE,L=Lv.r.dist;const ord=[...Lv.st.keys()].sort((a,b)=>Lv.st[b].pos-Lv.st[a].pos);const n=i=>`${Lv.lanes[i].dog.nome} (box ${Lv.lanes[i].lane+1})`;
+  if(lead>45&&!Lv.said.s){Lv.said.s=1;headline(null);say(`${n(ord[0])} sai melhor dos boxes, ${n(ord[1])} logo atrás.`)}
+  if(lead>L*.5&&!Lv.said.m){Lv.said.m=1;say(`Metade da prova: ${n(ord[0])} na frente, ${n(ord[1])} em segundo e ${n(ord[2])} vem em terceiro.`)}
+  if(lead>L*.78&&!Lv.said.f){Lv.said.f=1;headline("Reta final");say(`Entrando na reta final! ${n(ord[0])} segura, ${n(ord[1])} vem forte!`)}
+  if(Lv.order.length&&!Lv.said.w){Lv.said.w=1;say(`${n(Lv.order[0])} vence!`)}
+}
+
+export function finishRace(){
+  const Lv=LIVE,r=Lv.r,lanes=Lv.lanes,ord=Lv.order;
+  const times=ord.map(i=>Lv.st[i].t*1.47);
+  const pot=r.fee*6,rake=pot*CFG.rakeCorrida,liq=pot-rake;S.plat.corrida+=rake;S.premios+=liq;
+  const msgs=[];const w=lanes[ord[0]],s2=lanes[ord[1]];
+  lanes.forEach((l,i)=>{const p=ord.indexOf(i)+1;const st=Lv.st[i];
+    let c=st.r50<=2?"Largou bem":st.r50>=5?"Largada lenta":"Largada regular";
+    c+=st.r75>p?", cresceu no final":st.r75<p?", cansou no fim":", manteve a posição";
+    if(Lv.said["b"+i])c+=", esbarrou na cerca";
+    l.dog.corr=(l.dog.corr||0)+1;if(p===1)l.dog.vit=(l.dog.vit||0)+1;
+    l.dog.forma=(p+"-"+(l.dog.forma||"")).split("-").slice(0,3).join("-");
+    if(l.mine){const d=l.dog;d.hoje++;d.fat=clamp(d.fat+ri(22,32)*(l.ins.esf==="Forçar"?1.25:l.ins.esf==="Poupar"?.75:1),0,100);d.afi=clamp(d.afi+(p<=3?4:2),0,100);d.cond=clamp(d.cond-ri(3,7),40,100);
+      d.hist.unshift({dia:S.dia,pista:r.pista,dist:r.dist,grade:r.grade,piso:r.piso,pos:p,tempo:times[p-1].toFixed(2),coment:c});d.hist=d.hist.slice(0,30);
+      if(p===1){log("Prêmio",`1º lugar · ${r.grade} ${r.dist}m · ${d.nome}`,liq*CFG.premio1);msgs.push(`${d.nome} venceu! Prêmio de <b>${fmt(liq*CFG.premio1)} CR</b>.`)}
+      else if(p===2){log("Prêmio",`2º lugar · ${r.grade} ${r.dist}m · ${d.nome}`,liq*CFG.premio2);msgs.push(`${d.nome} chegou em 2º. Prêmio de <b>${fmt(liq*CFG.premio2)} CR</b>.`)}
+      else msgs.push(`${d.nome} chegou em ${p}º lugar.`)}});
+  const p=pool(r),tot=p.reduce((a,b)=>a+b,0),rakeA=tot*CFG.rakeAposta,dono=tot*CFG.donoVencedor,dist=tot-rakeA-dono;S.plat.aposta+=rakeA;
+  if(w.mine){log("Bônus de dono","5% do pote de apostas",dono);msgs.push(`Como dono do vencedor você recebe <b>${fmt(dono)} CR</b> do pote de apostas.`)}
+  if(r.bet){if(r.bet.lane===w.lane){const g=dist*r.bet.amt/p[w.lane];log("Aposta ganha",`Box ${w.lane+1} · ${r.grade} ${r.hora}`,g);msgs.push(`Aposta certa! Você recebe <b>${fmt(g)} CR</b>.`)}else msgs.push(`Sua aposta no box ${r.bet.lane+1} não acertou.`)}
+  msgs.push(`A plataforma reteve ${fmt(rake)} CR das inscrições e ${fmt(rakeA)} CR do pote de apostas.`);
+  r.res={order:ord.map(i=>lanes[i].lane),times:times.map(t=>t.toFixed(2)),margins:ord.map((i,k)=>k?lenStr((Lv.st[i].t-Lv.st[ord[k-1]].t)*(r.dist/Lv.st[i].t)):""),comment:`${w.dog.nome} vence em ${times[0].toFixed(2)}s, ${lenStr((Lv.st[ord[1]].t-Lv.st[ord[0]].t)*(r.dist/Lv.st[ord[1]].t))} à frente de ${s2.dog.nome}.`,msgs,dogs:lanes.map(l=>({lane:l.lane,dog:JSON.parse(JSON.stringify(l.dog)),mine:l.mine,owner:l.owner}))};
+  r.status="fim";save();
+  setBal();
+  renderCard();renderAfter();headline(`Box ${w.lane+1} vence`);if(S.view==="live")island(`<b>Box ${w.lane+1} vence</b><small>${esc(w.dog.nome)} · ${times[0].toFixed(2)}s</small>${trapEl(w.lane)}`,6000);
+}
+
+export function vLive(){
+  const r=S.races.find(x=>x.id===S.open);if(!r){S.view="programa";return vPrograma()}
+  const prize=r.fee*6*(1-CFG.rakeCorrida)*CFG.premio1;
+  return`<div class="racebar"><div><div class="eyebrow">${r.status==="fim"?"Encerrada":"Ao vivo"} · Noite ${S.dia} · ${r.hora}</div><h1 class="h-serif h-l">${r.pista} · Prova ${r.grade}</h1></div>
+  <div class="tiles"><div class="tile"><span>Distância</span><b>${r.dist} m</b></div><div class="tile"><span>Piso</span><b>${r.piso}</b></div><div class="tile"><span>Prêmio 1º</span><b>${fmt(prize)}</b></div><div class="tile"><span>Corredores</span><b>6 de 6</b></div></div></div>
+  <div class="livegrid"><div style="min-width:0"><div class="stage" id="stage"><div class="ovl"><div class="headline off" id="headline"></div><div class="posStrip" id="posStrip" hidden></div><div class="distLeft" id="distLeft" hidden></div>
+    <div class="lt off" id="lt"><div class="num"></div><div class="body"><small></small><b></b><span></span></div></div></div></div>
+    <div class="ticker"><span class="eyebrow">Narração</span><p id="tick"></p></div>
+    <div class="ctrls" id="ctrls">${r.status==="fim"?"":`<button class="btn gold" data-act="largar">Levar aos boxes e largar</button>`}
+      <span class="seg" role="group" aria-label="Câmera"><button data-cam="tv" aria-pressed="true">TV</button><button data-cam="aerea" aria-pressed="false">Aérea</button><button data-cam="lado" aria-pressed="false">Pista</button></span>
+      <span class="seg" role="group" aria-label="Velocidade"><button data-spd="1" aria-pressed="true">1x</button><button data-spd="2" aria-pressed="false">2x</button><button data-spd="4" aria-pressed="false">4x</button></span>
+      <button class="btn ghost sm" data-nav="programa" style="margin-left:auto">Voltar ao programa</button></div>
+    <div id="after" style="margin-top:14px"></div></div>
+  <aside class="card" id="racecard"></aside></div>`;
+}
+
+export function renderCard(){
+  const el=$("#racecard");if(!el||!LIVE)return;const r=LIVE.r;const pre=LIVE.phase==="apresentacao";const fim=r.status==="fim";
+  const rows=LIVE.lanes.map(l=>{const right=fim?`<span class="pos">${r.res.order.indexOf(l.lane)+1}º</span>`:`<span class="odd" title="Retorno estimado">${divid(r,l.lane).toFixed(2)}x</span>${pre?`<button class="btn sm" data-betlane="${l.lane}" ${r.bet&&r.bet.lane===l.lane?'style="border-color:var(--gold)"':""}>Apostar</button>`:""}`;
+    return`<div class="rc-row ${l.mine?"me":""}">${trapEl(l.lane)}<div style="min-width:0"><div class="rc-name">${esc(l.dog.nome)}</div><div class="rc-sub">${l.mine?"Seu galgo":esc(l.owner)} · ${esc(l.handler)}</div></div><div class="rc-r">${right}</div></div>`}).join("");
+  const p=pool(r),tot=p.reduce((a,b)=>a+b,0);
+  el.innerHTML=`<div class="rc-head"><h3 style="margin:0">Programa da prova</h3><span class="chip ${fim?"":"bad"}">${fim?"Resultado":pre?"Apostas abertas":"Apostas fechadas"}</span></div>${rows}
+  ${pre?`<div class="betbox"><div class="eyebrow">Sua aposta</div>${r.bet?`<p class="lead" style="margin:0">${fmt(r.bet.amt)} CR no box ${r.bet.lane+1}. Toque em outro box para trocar.</p>`:`<p class="lead" style="margin:0">Escolha o valor e toque em Apostar no box.</p>`}
+  <label class="f" for="betamt">Valor (CR)<input id="betamt" type="number" min="10" step="10" value="${r.bet?r.bet.amt:50}"></label>
+  <p class="lead" style="margin:0;font-size:12px">Pote: ${fmt(tot)} CR. Plataforma ${CFG.rakeAposta*100}%, dono do vencedor ${CFG.donoVencedor*100}%, o resto divide entre quem acertou.</p></div>`:""}`;
+}
+
+export function renderPositions(lead){
+  if(!LIVE)return;const ps=$("#posStrip"),dl=$("#distLeft");const ord=[...LIVE.st.keys()].sort((a,b)=>LIVE.st[b].pos-LIVE.st[a].pos);
+  if(ps){ps.hidden=false;ps.innerHTML=ord.map(i=>trapEl(LIVE.lanes[i].lane)).join("")}
+  if(dl){dl.hidden=false;dl.textContent=lead<LIVE.r.dist?`Faltam ${Math.max(0,Math.ceil(LIVE.r.dist-lead))} m`:"Chegada"}
+  if(LIVE.phase==="correndo")island(`<span class="lv"></span><b>AO VIVO</b><small>${LIVE.r.hora} · ${lead<LIVE.r.dist?"faltam "+Math.max(0,Math.ceil(LIVE.r.dist-lead))+" m":"chegada"}</small><span class="isl-traps">${ord.slice(0,3).map(i=>trapEl(LIVE.lanes[i].lane)).join("")}</span>`);
+  const lt=$("#lt");if(lt&&!lt.classList.contains("off"))lowerThird(null);
+}
+
+export function renderAfter(){
+  const el=$("#after");if(!el||!LIVE)return;const r=LIVE.r;if(!r.res){el.innerHTML="";return}
+  const byLane={};r.res.dogs.forEach(x=>byLane[x.lane]=x);
+  el.innerHTML=`<div class="card"><div class="eyebrow">Resultado oficial</div><h2 class="h-serif h-m" style="margin:4px 0 12px">${esc(r.res.comment)}</h2><div class="share-row">${(()=>{const wl=r.res.order[0],w=byLane[wl];const mine=r.res.dogs.find(x=>x.mine);const t=w&&w.mine?`Meu galgo ${w.dog.nome} venceu a prova ${r.grade} de ${r.dist} m na Pista dos Galgos em ${r.res.times[0]}s`:mine?`${mine.dog.nome} chegou em ${r.res.order.indexOf(mine.lane)+1}º na prova ${r.grade} da Pista dos Galgos. A revanche vem na próxima noite.`:`Assisti ${w?w.dog.nome:"o box "+(wl+1)} vencer em ${r.res.times[0]}s na Pista dos Galgos, corrida de galgos em 3D no navegador.`;return xShare(t)})()}</div>
+  <div class="res" style="margin-bottom:14px">${r.res.msgs.map(m=>`<div class="callout">${m}</div>`).join("")}</div>
+  <div class="tw"><table class="t"><thead><tr><th>Ch.</th><th>Box</th><th>Galgo</th><th>Dono</th><th>Tempo</th><th>Dif.</th>${STATS.map(([,f])=>`<th>${f.slice(0,3)}</th>`).join("")}<th>Nota</th><th></th></tr></thead><tbody>
+  ${r.res.order.map((ln,k)=>{const x=byLane[ln];return`<tr><td class="n"><b>${k+1}º</b></td><td>${trapEl(ln)}</td><td class="h-serif" style="font-size:15px">${esc(x.dog.nome)}</td><td>${x.mine?"você":esc(x.owner)}</td><td class="n">${r.res.times[k]}s</td><td>${r.res.margins[k]}</td>${STATS.map(([s])=>`<td class="n">${x.dog.s[s]}</td>`).join("")}<td class="n"><b>${nota(x.dog)}</b></td><td>${!x.mine&&x.owner!=="você"?`<button class="btn sm" data-oferta="${ln}">Fazer oferta</button>`:""}</td></tr>`}).join("")}</tbody></table></div>
+  <p class="lead" style="font-size:12px">Os atributos dos rivais só aparecem depois da chegada.</p></div>`;
+  const c=$("#ctrls .btn.gold");if(c)c.remove();
+}
