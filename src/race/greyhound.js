@@ -90,34 +90,36 @@ function lathe(profile,len,seg=14){ // profile: [[t(0..1), raio]] do topo ao fim
 }
 
 // seções do tronco: x (frente +), centro y, meia-largura w, meia-altura h, quilha (peito mais fundo embaixo)
+// proporções de galgo: pernas longas, peito fundo, cintura bem fina e alta, lombo arqueado
+const LIFT=.16;
 const TORSO=[
-  {x:-.66,cy:.71,w:.035,h:.035,keel:1},
-  {x:-.6,cy:.69,w:.11,h:.11,keel:1},
-  {x:-.5,cy:.67,w:.17,h:.17,keel:1.05},
-  {x:-.38,cy:.67,w:.15,h:.16,keel:1},
-  {x:-.24,cy:.71,w:.112,h:.118,keel:.9},   // cintura recolhida
-  {x:-.1,cy:.69,w:.118,h:.15,keel:1.15},
-  {x:.06,cy:.63,w:.138,h:.205,keel:1.3},   // peito fundo
-  {x:.2,cy:.62,w:.152,h:.215,keel:1.25},
-  {x:.31,cy:.66,w:.13,h:.18,keel:1.1},
-  {x:.39,cy:.74,w:.095,h:.12,keel:1},
-  {x:.44,cy:.8,w:.07,h:.08,keel:1},
-];
+  {x:-.62,cy:.66,w:.03,h:.03,keel:1},
+  {x:-.56,cy:.655,w:.095,h:.1,keel:1},
+  {x:-.46,cy:.665,w:.128,h:.132,keel:1},     // garupa
+  {x:-.34,cy:.69,w:.112,h:.112,keel:.95},
+  {x:-.22,cy:.725,w:.076,h:.078,keel:.85},   // cintura fina e alta
+  {x:-.09,cy:.7,w:.096,h:.128,keel:1.25},
+  {x:.05,cy:.645,w:.116,h:.19,keel:1.35},    // peito fundo
+  {x:.18,cy:.64,w:.122,h:.195,keel:1.3},
+  {x:.29,cy:.68,w:.108,h:.155,keel:1.1},
+  {x:.37,cy:.76,w:.078,h:.1,keel:1},
+  {x:.42,cy:.82,w:.058,h:.064,keel:1},
+].map(s=>({...s,cy:s.cy+LIFT}));
 const XMIN=-.62,XMAX=.42;
 
 // flexão da coluna: f>0 arqueia (fase recolhida), f<0 estica
 function spine(x,f){const u=Math.max(0,Math.min(1,(x-XMIN)/(XMAX-XMIN))),b=Math.sin(Math.PI*u);return{dy:f*.065*b,dx:-f*.07*(u-.5),ang:f*.25*Math.cos(Math.PI*u)}}
 
 const LEGS={
-  front:{root:[.22,.69],z:.072,seg:[
-    {len:.25,prof:[[0,.045],[.22,.064],[.8,.045],[1,.037]]},   // braço
-    {len:.31,prof:[[0,.037],[.25,.034],[.8,.024],[1,.022]]},  // antebraço
-    {len:.11,prof:[[0,.022],[.5,.019],[1,.02]]}],             // metacarpo
+  front:{root:[.22,.69+LIFT],z:.068,seg:[
+    {len:.28,prof:[[0,.044],[.22,.062],[.8,.042],[1,.033]]},    // braço
+    {len:.36,prof:[[0,.033],[.25,.03],[.8,.021],[1,.019]]},  // antebraço
+    {len:.13,prof:[[0,.018],[.5,.016],[1,.017]]}],             // metacarpo
     stand:[-.32,.42,.12]},
-  rear:{root:[-.45,.67],z:.074,seg:[
-    {len:.28,prof:[[0,.055],[.22,.092],[.6,.072],[1,.045]]},     // coxa
-    {len:.31,prof:[[0,.05],[.3,.047],[.75,.027],[1,.024]]},   // perna
-    {len:.17,prof:[[0,.024],[.5,.02],[1,.021]]}],             // jarrete/metatarso
+  rear:{root:[-.45,.67+LIFT],z:.07,seg:[
+    {len:.31,prof:[[0,.055],[.22,.098],[.55,.078],[1,.042]]},     // coxa
+    {len:.36,prof:[[0,.045],[.3,.04],[.75,.023],[1,.02]]},  // perna
+    {len:.19,prof:[[0,.02],[.5,.017],[1,.018]]}],             // jarrete/metatarso
     stand:[.36,-.82,.52]},
 };
 
@@ -173,9 +175,9 @@ export function buildGreyhound(coatIdx,trap=-1){
     u.jacket=jacket;
   }
   // pescoço + cabeça
-  const neck=new T3.Group();neck.position.set(.38,.76,0);root.add(neck);u.neck=neck;
-  const ng=lathe([[0,.118],[.3,.092],[.7,.07],[1,.062]],.29,18);const nm=mesh(ng,bodyMat,neck);nm.rotation.z=2.2;nm.scale.set(1,1,.8);
-  const head=new T3.Group();head.position.set(.232,.17,0);neck.add(head);u.head=head;
+  const neck=new T3.Group();neck.position.set(.36,.8+LIFT,0);root.add(neck);u.neck=neck;
+  const ng=lathe([[0,.1],[.3,.078],[.7,.06],[1,.054]],.25,18);const nm=mesh(ng,bodyMat,neck);nm.rotation.z=2.32;nm.scale.set(1,1,.8);
+  const head=new T3.Group();head.position.set(.19,.155,0);head.scale.setScalar(.88);neck.add(head);u.head=head;
   const hg=lathe([[0,.058],[.15,.068],[.35,.06],[.5,.045],[.75,.033],[1,.02]],.3,18);const hm=mesh(hg,headMat,head);hm.rotation.z=Math.PI/2-.12;hm.scale.set(1,.85,.9);hm.position.set(-.05,.005,0);
   const nose=mesh(new T3.SphereGeometry(.022,12,10),dark,head);nose.position.set(.235,-.045,0);nose.scale.set(1,.85,1.1);
   [-1,1].forEach(sd=>{const e=mesh(new T3.SphereGeometry(.013,10,8),eyeMat,head);e.position.set(.025,.022,sd*.041);
@@ -188,9 +190,9 @@ export function buildGreyhound(coatIdx,trap=-1){
     const strap=new T3.Mesh(new T3.TorusGeometry(.07,.006,6,24),new T3.MeshStandardMaterial({color:0x2a2420,roughness:.8}));strap.rotation.y=Math.PI/2;strap.position.set(-.02,0,0);strap.scale.set(1,1.05,.85);head.add(strap);
   }
   // cauda longa e afinando
-  const tail=new T3.Group();tail.position.set(-.62,.71,0);root.add(tail);u.tail=tail;
-  const tc=new T3.CatmullRomCurve3([new T3.Vector3(0,0,0),new T3.Vector3(-.12,-.1,0),new T3.Vector3(-.2,-.28,0),new T3.Vector3(-.22,-.44,0),new T3.Vector3(-.15,-.55,0)]);
-  const tg=new T3.TubeGeometry(tc,24,.024,8,false);{const p=tg.attributes.position,rad=9;for(let i=0;i<=24;i++){const c=tc.getPointAt(i/24),k=1-i/24*.72;for(let j=0;j<rad;j++){const vi=i*rad+j;p.setXYZ(vi,c.x+(p.getX(vi)-c.x)*k,c.y+(p.getY(vi)-c.y)*k,c.z+(p.getZ(vi)-c.z)*k)}}tg.computeVertexNormals()}
+  const tail=new T3.Group();tail.position.set(-.6,.67+LIFT,0);root.add(tail);u.tail=tail;
+  const tc=new T3.CatmullRomCurve3([new T3.Vector3(0,0,0),new T3.Vector3(-.1,-.1,0),new T3.Vector3(-.16,-.28,0),new T3.Vector3(-.17,-.46,0),new T3.Vector3(-.11,-.57,0),new T3.Vector3(-.04,-.6,0)]);
+  const tg=new T3.TubeGeometry(tc,24,.02,8,false);{const p=tg.attributes.position,rad=9;for(let i=0;i<=24;i++){const c=tc.getPointAt(i/24),k=1-i/24*.72;for(let j=0;j<rad;j++){const vi=i*rad+j;p.setXYZ(vi,c.x+(p.getX(vi)-c.x)*k,c.y+(p.getY(vi)-c.y)*k,c.z+(p.getZ(vi)-c.z)*k)}}tg.computeVertexNormals()}
   mesh(tg,bodyMat,tail);
   // pernas articuladas
   u.legs=[];
@@ -239,9 +241,9 @@ export function animGreyhound(g,ph,amp,walk){
     for(const m of[u.torso,u.jacket]){if(!m)continue;const P=m.geometry.attributes.position,B=m.geometry.userData.base;
       for(let i=0;i<P.count;i++){const x=B[i*3],sp=spine(x,f);P.setXYZ(i,x+sp.dx,B[i*3+1]+sp.dy,B[i*3+2])}P.needsUpdate=true;m.geometry.computeVertexNormals();seamFix(m.geometry)}}
   const fr=spine(.38,f),rr=spine(-.62,f);
-  u.neck.position.set(.38+fr.dx,.76+fr.dy,0);u.neck.rotation.z=(walk?.03*Math.sin(TAU*p*2):-.12*amp+.1*amp*Math.sin(TAU*(p+.3)))+fr.ang*.4;
+  u.neck.position.set(.36+fr.dx,.8+LIFT+fr.dy,0);u.neck.rotation.z=(walk?.03*Math.sin(TAU*p*2):-.12*amp+.1*amp*Math.sin(TAU*(p+.3)))+fr.ang*.4;
   u.head.rotation.z=walk?-.04+.03*Math.sin(TAU*p*2):.18*amp-.08*amp*Math.sin(TAU*(p+.3));
-  u.tail.position.set(-.62+rr.dx,.71+rr.dy,0);u.tail.rotation.z=walk?.05*Math.sin(TAU*p):-.55*amp+.18*amp*Math.sin(TAU*p);u.tail.rotation.y=walk?.12*Math.sin(TAU*p):.05*Math.sin(TAU*p*2);
+  u.tail.position.set(-.6+rr.dx,.67+LIFT+rr.dy,0);u.tail.rotation.z=walk?.05*Math.sin(TAU*p):-.55*amp+.18*amp*Math.sin(TAU*p);u.tail.rotation.y=walk?.12*Math.sin(TAU*p):.05*Math.sin(TAU*p*2);
   const PH=walk?TROTE:GALOPE;
   u.legs.forEach(L=>{const sp=spine(L.base[0],f);L.hip.position.x=L.base[0]+sp.dx;L.hip.position.y=L.base[1]+sp.dy;
     const a=legAngles(L.kind,(p+PH[L.kind][L.side])%1,amp,walk);L.joints[0].rotation.z=a[0];L.joints[1].rotation.z=a[1];L.joints[2].rotation.z=a[2];updateLegTube(L)});
@@ -268,8 +270,8 @@ export function greyhoundImage(coatIdx,{w=240,h=160,trap=-1,phase=0,amp=0,walk=t
   const rig=snapRig();if(!rig)return null;
   const d=buildGreyhound(coatIdx,trap);animGreyhound(d,phase,amp,walk);rig.scene.add(d);
   rig.r.setSize(w,h,false);rig.cam.aspect=w/h;
-  if(view==="lado"){rig.cam.fov=20;rig.cam.position.set(0,.6,4.6);rig.cam.lookAt(-.05,.52,0)}
-  else{rig.cam.fov=22;rig.cam.position.set(1.55,.85,2.7);rig.cam.lookAt(-.06,.5,0)}
+  if(view==="lado"){rig.cam.fov=20;rig.cam.position.set(0,.68,4.8);rig.cam.lookAt(-.05,.6,0)}
+  else{rig.cam.fov=22;rig.cam.position.set(1.6,.95,2.85);rig.cam.lookAt(-.06,.58,0)}
   rig.cam.updateProjectionMatrix();rig.r.render(rig.scene,rig.cam);
   const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(rig.r.domElement,0,0);
   rig.scene.remove(d);d.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>m.dispose())}});
@@ -279,7 +281,7 @@ export function greyhoundImage(coatIdx,{w=240,h=160,trap=-1,phase=0,amp=0,walk=t
 // quadros do galope de perfil (para o Início): monta o galgo uma vez e renderiza n poses
 export function greyhoundFrames(coatIdx,trap,n=12,{w=200,h=130}={}){
   const rig=snapRig();if(!rig)return null;
-  const d=buildGreyhound(coatIdx,trap);rig.scene.add(d);rig.r.setSize(w,h,false);rig.cam.aspect=w/h;rig.cam.fov=20;rig.cam.position.set(0,.62,4.4);rig.cam.lookAt(-.02,.55,0);rig.cam.updateProjectionMatrix();
+  const d=buildGreyhound(coatIdx,trap);rig.scene.add(d);rig.r.setSize(w,h,false);rig.cam.aspect=w/h;rig.cam.fov=20;rig.cam.position.set(0,.7,4.6);rig.cam.lookAt(-.02,.62,0);rig.cam.updateProjectionMatrix();
   const out=[];
   for(let i=0;i<n;i++){animGreyhound(d,i/n*TAU,1,false);rig.r.render(rig.scene,rig.cam);const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(rig.r.domElement,0,0);out.push(c)}
   rig.scene.remove(d);d.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose())});

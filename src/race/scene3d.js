@@ -43,7 +43,7 @@ export function buildPortrait(dog){
   const scene=new T3.Scene();
   scene.background=cvTex(4,256,(x,w,h)=>{const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,"#0c0d10");g.addColorStop(.55,"#22252b");g.addColorStop(1,"#101114");x.fillStyle=g;x.fillRect(0,0,w,h)});
   scene.fog=new T3.Fog(0x15171b,4,9);
-  const cam=new T3.PerspectiveCamera(30,1.6,.1,50);cam.position.set(1.55,.95,2.35);cam.lookAt(-.02,.52,0);
+  const cam=new T3.PerspectiveCamera(30,1.6,.1,50);cam.position.set(1.6,1.05,2.5);cam.lookAt(-.02,.6,0);
   scene.add(new T3.HemisphereLight(0xe8e2d8,0x1c1a18,.45));
   const key=new T3.SpotLight(0xffe8cc,.95,12,.5,.8,1);key.position.set(2.2,3.4,2.6);key.target.position.set(0,.5,0);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.bias=-.0005;scene.add(key,key.target);
   const rim=new T3.DirectionalLight(0x9fc0ff,1.2);rim.position.set(-2.5,2.2,-2.8);scene.add(rim);
