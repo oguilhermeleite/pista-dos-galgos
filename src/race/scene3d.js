@@ -1,4 +1,5 @@
 import * as T3 from 'three';
+import { animGreyhound, buildGreyhound } from './greyhound.js';
 import { COATS, LANEZ, TRAPS } from '../data/constants.js';
 import { pick, rnd } from '../util.js';
 
@@ -29,67 +30,29 @@ export function cvTex(w,h,draw,rep){const c=document.createElement("canvas");c.w
 
 export function skyTex(){return cvTex(4,512,(x,w,h)=>{const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,"#050c26");g.addColorStop(.42,"#14306e");g.addColorStop(.62,"#3d4f8f");g.addColorStop(.74,"#d98250");g.addColorStop(.8,"#f2b46a");g.addColorStop(1,"#2a3c2a");x.fillStyle=g;x.fillRect(0,0,w,h)})}
 
-export function coatTex(coat){const c=COATS[coat];return cvTex(256,128,(x,w,h)=>{x.fillStyle=c.c;x.fillRect(0,0,w,h);if(c.n==="Tigrado"){x.strokeStyle=c.s;x.globalAlpha=.32;for(let i=0;i<30;i++){x.lineWidth=rnd(1.5,4);x.beginPath();const sx=rnd(0,w);x.moveTo(sx,0);x.bezierCurveTo(sx+rnd(-14,14),h*.3,sx+rnd(-14,14),h*.7,sx+rnd(-10,10),h);x.stroke()}}if(c.n==="Branco e preto"){x.fillStyle=c.s;for(let i=0;i<5;i++){x.beginPath();x.ellipse(rnd(0,w),rnd(0,h),rnd(20,46),rnd(16,34),rnd(0,3),0,Math.PI*2);x.fill()}}const n=x.getImageData(0,0,w,h);for(let i=0;i<n.data.length;i+=4){const k=rnd(-8,8);n.data[i]+=k;n.data[i+1]+=k;n.data[i+2]+=k}x.putImageData(n,0,0)})}
 
 export function jacketTex(i,withNum){const t=TRAPS[i];return cvTex(256,160,(x,w,h)=>{if(t.bg==="stripe"){for(let y=0;y<h;y+=20){x.fillStyle=(y/20)%2?"#f2f2f2":"#111";x.fillRect(0,y,w,20)}}else{x.fillStyle=t.bg;x.fillRect(0,0,w,h)}if(withNum){if(t.bg==="stripe"){x.fillStyle="#f2f2f2";x.beginPath();x.arc(w/2,h/2,52,0,Math.PI*2);x.fill()}x.fillStyle=t.fg;x.font="900 104px Arial Black, Arial, sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText(i+1,w/2,h/2+6)}x.strokeStyle="rgba(255,255,255,.45)";x.lineWidth=6;x.strokeRect(3,3,w-6,h-6)})}
 
-export function buildDog(dog,trap){
-  const g=new T3.Group(),u=g.userData;
-  const tex=coatTex(dog.coat);const mat=new T3.MeshStandardMaterial({map:tex,roughness:.55,metalness:.05});
-  const dark=new T3.MeshStandardMaterial({color:0x111111,roughness:.4});
-  const add=(geo,m,px,py,pz,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1,parent=g)=>{const me=new T3.Mesh(geo,m);me.position.set(px,py,pz);me.rotation.set(rx,ry,rz);me.scale.set(sx,sy,sz);me.castShadow=true;parent.add(me);return me};
-  const torso=new T3.Group();g.add(torso);u.torso=torso;
-  add(new T3.CapsuleGeometry(.2,.62,8,16),mat,-.05,.66,0,0,0,Math.PI/2+.06,1,1,.82,torso);
-  add(new T3.SphereGeometry(.27,18,14),mat,.28,.6,0,0,0,0,1.05,1.15,.78,torso);
-  add(new T3.SphereGeometry(.21,16,12),mat,-.36,.68,0,0,0,0,1.1,1,.85,torso);
-  add(new T3.CylinderGeometry(.085,.13,.42,12),mat,.5,.86,0,0,0,-.82,1,1,1,torso);
-  const head=new T3.Group();head.position.set(.7,1.02,0);torso.add(head);u.head=head;
-  add(new T3.SphereGeometry(.12,16,12),mat,0,0,0,0,0,0,1.35,.95,.9,head);
-  add(new T3.ConeGeometry(.075,.3,12),mat,.24,-.03,0,0,0,-Math.PI/2,1,1,.85,head);
-  add(new T3.SphereGeometry(.025,8,6),dark,.39,-.025,0,0,0,0,1,1,1,head);
-  [-.06,.06].forEach(z=>{add(new T3.ConeGeometry(.045,.12,8),mat,-.08,.1,z,0,0,1.9,1,1,.6,head);add(new T3.SphereGeometry(.018,8,6),dark,.07,.03,z*1.25,0,0,0,1,1,1,head)});
-  if(trap>=0){const mz=new T3.Mesh(new T3.BoxGeometry(.22,.13,.14),new T3.MeshStandardMaterial({color:0x6b5a3a,wireframe:true,transparent:true,opacity:.6}));mz.position.set(.25,-.03,0);head.add(mz)}
-  const curve=new T3.CatmullRomCurve3([new T3.Vector3(-.55,.72,0),new T3.Vector3(-.82,.55,0),new T3.Vector3(-1.02,.42,0),new T3.Vector3(-1.2,.44,0)]);
-  add(new T3.TubeGeometry(curve,14,.028,6,false),mat,0,0,0,0,0,0,1,1,1,torso);
-  if(trap>=0){
-    const side=new T3.MeshStandardMaterial({map:jacketTex(trap,true),roughness:.7});const plain=new T3.MeshStandardMaterial({map:jacketTex(trap,false),roughness:.7});
-    const j=new T3.Mesh(new T3.BoxGeometry(.6,.4,.46),[plain,plain,plain,plain,side,side]);j.position.set(.0,.68,0);j.castShadow=true;torso.add(j);
-  }
-  u.legs=[];
-  [[.3,.12,0],[.3,-.12,0],[-.38,.12,1],[-.38,-.12,1]].forEach(([x,z,back])=>{
-    const hip=new T3.Group();hip.position.set(x,.64,z);g.add(hip);
-    add(new T3.CylinderGeometry(back?.095:.065,.045,.34,10),mat,0,-.17,0,0,0,0,1,1,1,hip);
-    const knee=new T3.Group();knee.position.y=-.34;hip.add(knee);
-    add(new T3.CylinderGeometry(.04,.03,.3,8),mat,0,-.15,0,0,0,0,1,1,1,knee);
-    add(new T3.SphereGeometry(.045,8,6),mat,.03,-.3,0,0,0,0,1.5,.7,1,knee);
-    u.legs.push({hip,knee,back:!!back,side:z>0?0:.35});
-  });
-  g.traverse(o=>{if(o.isMesh)o.castShadow=true});
-  return g;
-}
+// o modelo do galgo mora em greyhound.js
+export function buildDog(dog,trap){return buildGreyhound(dog.coat,trap)}
 
-export function animDog(g,p,amp,walk){
-  const u=g.userData;
-  u.legs.forEach(L=>{const a=p+(L.back?Math.PI:0)+L.side;
-    const sw=walk?.45:.85;L.hip.rotation.z=Math.sin(a)*sw*amp;
-    L.knee.rotation.z=(L.back?1:-1)*Math.max(0,Math.cos(a))*(walk?.5:1.05)*amp});
-  u.torso.position.y=Math.abs(Math.sin(p))*(walk?.015:.06)*amp;
-  u.torso.rotation.z=Math.sin(p*2)*.03*amp;
-  u.head.rotation.z=Math.sin(p+1)*.06*amp;
-}
+export function animDog(g,p,amp,walk){animGreyhound(g,p,amp,walk)}
 
 export function buildPortrait(dog){
+  // estúdio: fundo escuro contínuo, luz de recorte quente e contraluz fria, galgo grande no quadro
   const scene=new T3.Scene();
-  scene.background=cvTex(4,256,(x,w,h)=>{const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,"#121418");g.addColorStop(.6,"#3a3f47");g.addColorStop(1,"#14171b");x.fillStyle=g;x.fillRect(0,0,w,h)});
-  const cam=new T3.PerspectiveCamera(32,1.6,.1,100);cam.position.set(2.1,1.15,3.7);cam.lookAt(0,.55,0);
-  scene.add(new T3.HemisphereLight(0xcfe0ff,0x2b3a6a,.75));
-  const key=new T3.DirectionalLight(0xffffff,1.05);key.position.set(3,6,4);key.castShadow=true;key.shadow.mapSize.set(1024,1024);scene.add(key);
-  const rim=new T3.DirectionalLight(0xffc06a,.8);rim.position.set(-4,3,-3);scene.add(rim);
-  const pod=new T3.Mesh(new T3.CylinderGeometry(2,2.1,.12,64),new T3.MeshStandardMaterial({color:0x121316,roughness:.95}));pod.position.y=-.06;pod.receiveShadow=true;scene.add(pod);
-  const ring=new T3.Mesh(new T3.TorusGeometry(2.05,.025,8,80),new T3.MeshStandardMaterial({color:0xff4655,emissive:0x5a0a12}));ring.rotation.x=Math.PI/2;scene.add(ring);
+  scene.background=cvTex(4,256,(x,w,h)=>{const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,"#0c0d10");g.addColorStop(.55,"#22252b");g.addColorStop(1,"#101114");x.fillStyle=g;x.fillRect(0,0,w,h)});
+  scene.fog=new T3.Fog(0x15171b,4,9);
+  const cam=new T3.PerspectiveCamera(30,1.6,.1,50);cam.position.set(1.55,.95,2.35);cam.lookAt(-.02,.52,0);
+  scene.add(new T3.HemisphereLight(0xe8e2d8,0x1c1a18,.45));
+  const key=new T3.SpotLight(0xffe8cc,.95,12,.5,.8,1);key.position.set(2.2,3.4,2.6);key.target.position.set(0,.5,0);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.bias=-.0005;scene.add(key,key.target);
+  const rim=new T3.DirectionalLight(0x9fc0ff,1.2);rim.position.set(-2.5,2.2,-2.8);scene.add(rim);
+  const warm=new T3.DirectionalLight(0xffb36b,.5);warm.position.set(-3,.6,2);scene.add(warm);
+  const floor=new T3.Mesh(new T3.CircleGeometry(6,64),new T3.MeshStandardMaterial({color:0x0f1012,roughness:.9}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+  const pad=new T3.Mesh(new T3.CircleGeometry(1.05,64),new T3.MeshStandardMaterial({color:0x2c2822,roughness:1}));pad.rotation.x=-Math.PI/2;pad.position.y=.002;pad.receiveShadow=true;scene.add(pad);
   const d=buildDog(dog,-1);scene.add(d);
   let p=0,ang=0;
-  return{scene,camera:cam,tick:dt=>{p+=dt*4.2;ang+=dt*.22;animDog(d,p,1,true);d.position.set(Math.cos(ang*2.2)*.15,0,0);d.rotation.y=Math.sin(ang)*.9-.25}};
+  return{scene,camera:cam,tick:dt=>{p+=dt*3.6;ang+=dt*.25;animDog(d,p,.9,true);d.position.set(Math.cos(ang*1.7)*.12,0,0);d.rotation.y=Math.sin(ang)*.75-.15}};
 }
 
 export function buildRaceScene(r,lanes){

@@ -1,4 +1,5 @@
 import { COATS, TRAPS } from '../../data/constants.js';
+import { greyhoundFrames } from '../../race/greyhound.js';
 import { capacidade, grade, nota, tier } from '../../game/dogs.js';
 import { S } from '../../game/state.js';
 import { trapEl } from '../feedback.js';
@@ -16,7 +17,7 @@ export function vInicio(){
   <section class="home-sec"><div class="sect" style="margin-bottom:12px"><div><h2 class="h-serif h-l">Programa da noite</h2><p class="lead">${S.races.filter(r=>r.status!=="fim").length} provas abertas · primeira largada às ${S.races[0].hora}</p></div><div class="push"><button class="btn" data-nav="programa">Programa completo</button></div></div>
   <div class="board">${S.races.map(r=>`<button class="b-row" data-live="${r.id}"><span class="b-h">${r.hora}</span><span class="b-p">${esc(r.pista)}<small>piso ${r.piso.toLowerCase()}</small></span><span class="b-g">${r.grade}</span><span class="b-d">${r.dist} m</span><span class="b-s">${r.res?`${trapEl(r.res.order[0])}<em>venceu</em>`:r.mine.length?'<em class="b-me">seu galgo corre</em>':'<em>aberta</em>'}</span></button>`).join("")}</div></section>
   <section class="home-sec trio">${missoesCard()}${rankingCard()}
-  ${best?`<div class="card dogcard" data-open="${best.id}" tabindex="0"><h3>Seu melhor galgo</h3><div class="dc-top" data-tier="${tier(best)}"><canvas data-thumb="${best.coat}" width="72" height="48"></canvas><div style="min-width:0"><div class="dc-name">${esc(best.nome)}</div><div class="dc-sub"><span class="r-${best.rar}">${best.rar}</span> · grade ${grade(best).g}</div></div><div class="dc-n"><b>${nota(best)}</b><span>nota</span></div></div>${dogMeters(best)}</div>`:`<div class="card"><h3>Seu melhor galgo</h3><p class="lead">Você ainda não tem galgos. Abra um pacote para começar.</p></div>`}</section>`;
+  ${best?`<div class="card dogcard" data-open="${best.id}" tabindex="0"><h3>Seu melhor galgo</h3><div class="dc-top" data-tier="${tier(best)}"><canvas data-thumb="${best.coat}" width="100" height="64"></canvas><div style="min-width:0"><div class="dc-name">${esc(best.nome)}</div><div class="dc-sub"><span class="r-${best.rar}">${best.rar}</span> · grade ${grade(best).g}</div></div><div class="dc-n"><b>${nota(best)}</b><span>nota</span></div></div>${dogMeters(best)}</div>`:`<div class="card"><h3>Seu melhor galgo</h3><p class="lead">Você ainda não tem galgos. Abra um pacote para começar.</p></div>`}</section>`;
 }
 
 export let HERO=0;
@@ -41,16 +42,19 @@ export function heroDog(x,px,py,coat,ph,sc,lane){
   x.restore();
 }
 
+let FRAMES=null;
+function heroFrames(R){if(FRAMES!==null)return;FRAMES=false;try{const f=R.map(r=>greyhoundFrames(COATS.indexOf(r.coat),r.lane,12,{w:220,h:140}));FRAMES=f.every(Boolean)?f:false}catch(e){FRAMES=false}}
 export function startHero(){
   cancelAnimationFrame(HERO);const c=$("#heroRun");if(!c)return;const dpr=Math.min(2,devicePixelRatio||1);
   const red=matchMedia("(prefers-reduced-motion: reduce)").matches;
   const R=[0,1,2,3,4,5].map(i=>({lane:i,b:.48+((i*37)%6)/6*.36,f:.25+((i*13)%5)*.07,o:i*1.7,ph:i,coat:COATS[(i*2+S.dia)%COATS.length]}));
+  heroFrames(R);
   let last=performance.now(),off=0;
   const frame=t=>{
     if(!c.isConnected){HERO=0;return}
     const w=c.clientWidth,h=c.clientHeight;if(!w||!h){HERO=requestAnimationFrame(frame);return}
     if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}
-    const x=c.getContext("2d");x.setTransform(dpr,0,0,dpr,0,0);const dt=Math.min(.05,(t-last)/1000);last=t;off+=dt*(red?0:260);
+    const x=c.getContext("2d");x.setTransform(dpr,0,0,dpr,0,0);const dt=Math.max(0,Math.min(.05,(t-last)/1000));last=t;off+=dt*(red?0:260);
     let g=x.createLinearGradient(0,0,0,h*.6);g.addColorStop(0,"#0b0d10");g.addColorStop(1,"#1e2530");x.fillStyle=g;x.fillRect(0,0,w,h);
     for(let i=0;i<5;i++){const fx=((i+.5)*w/5-off*.15)%(w+200);const X=fx<-100?fx+w+200:fx;const rg=x.createRadialGradient(X,h*.05,0,X,h*.05,h*.55);rg.addColorStop(0,"rgba(255,236,190,.42)");rg.addColorStop(1,"rgba(255,236,190,0)");x.fillStyle=rg;x.fillRect(0,0,w,h);x.fillStyle="#fff6dc";x.fillRect(X-14,h*.04,28,6)}
     const sy=h*.27,sh=h*.25;x.fillStyle="#121417";x.fillRect(0,sy,w,sh);
@@ -59,7 +63,8 @@ export function startHero(){
     const ty=h*.55;let sg=x.createLinearGradient(0,ty,0,h);sg.addColorStop(0,"#b98f5c");sg.addColorStop(1,"#d4ab76");x.fillStyle=sg;x.fillRect(0,ty,w,h-ty);
     x.strokeStyle="rgba(110,75,35,.25)";x.lineWidth=1;for(let i=1;i<6;i++){x.beginPath();x.moveTo(0,ty+i*(h-ty)/6);x.lineTo(w,ty+i*(h-ty)/6);x.stroke()}
     x.fillStyle="#f4f6fa";x.fillRect(0,ty-14,w,2.5);x.fillRect(0,ty-6,w,2);const po=off%46;for(let px=-po;px<w;px+=46)x.fillRect(px,ty-15,2.5,16);
-    R.forEach(r=>{const y=ty+12+r.lane*(h-ty-24)/6;const sc=Math.max(.9,h/230)*(.82+r.lane*.05);const px=(r.b+Math.sin(t/1000*r.f+r.o)*.09)*w;r.ph+=dt*(red?0:17);heroDog(x,px,y,r.coat,r.ph,sc,r.lane)});
+    R.forEach(r=>{const y=ty+12+r.lane*(h-ty-24)/6;const sc=Math.max(.9,h/230)*(.82+r.lane*.05);const px=(r.b+Math.sin(t/1000*r.f+r.o)*.09)*w;r.ph+=dt*(red?0:17);
+      const fr=FRAMES&&FRAMES[r.lane];if(fr){const n=fr.length,k=((Math.floor((r.ph/(Math.PI*2))*n)%n)+n)%n,W=118*sc,H=W*fr[0].height/fr[0].width;x.drawImage(fr[k],px-W*.5,y-H*.78,W,H)}else heroDog(x,px,y,r.coat,r.ph,sc,r.lane)});
     if(!red)HERO=requestAnimationFrame(frame)};
   HERO=requestAnimationFrame(frame);
 }

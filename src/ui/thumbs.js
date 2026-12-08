@@ -1,3 +1,4 @@
+import { greyhoundImage } from '../race/greyhound.js';
 import { COATS } from '../data/constants.js';
 
 export function draw2D(ctx,x,y,coat,sc){
@@ -15,4 +16,8 @@ export function draw2D(ctx,x,y,coat,sc){
   ctx.restore();
 }
 
-export function thumbs(){document.querySelectorAll("canvas[data-thumb]:not([data-done])").forEach(c=>{c.dataset.done=1;const coat=+c.dataset.thumb,w=+c.width,h=+c.height,dpr=devicePixelRatio||1;c.width=w*dpr;c.height=h*dpr;c.style.width=w+"px";c.style.height=h+"px";const x=c.getContext("2d");x.scale(dpr,dpr);draw2D(x,w/2-2,h/2+5,coat,w/64)})}
+// miniaturas: retrato renderizado do modelo 3D; sem WebGL, cai no desenho simples
+export function thumbs(){document.querySelectorAll("canvas[data-thumb]:not([data-done])").forEach(c=>{c.dataset.done=1;
+  const coat=+c.dataset.thumb,w=+c.width,h=+c.height,dpr=Math.min(2,devicePixelRatio||1);c.width=w*dpr;c.height=h*dpr;c.style.width=w+"px";c.style.height=h+"px";
+  const x=c.getContext("2d");const img=greyhoundImage(coat,{w:Math.round(w*2),h:Math.round(h*2)});
+  if(img)x.drawImage(img,0,0,c.width,c.height);else{x.scale(dpr,dpr);draw2D(x,w/2-2,h/2+5,coat,w/64)}})}

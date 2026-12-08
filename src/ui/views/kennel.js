@@ -31,7 +31,7 @@ export function decodeKennel(str){
 }
 
 function cartas(dogs){
-  return`<div class="grid g-dogs">${dogs.map(d=>`<article class="card"><div class="dc-top" data-tier="${tier(d)}"><canvas data-thumb="${d.coat}" width="72" height="48"></canvas><div style="min-width:0"><div class="dc-name">${esc(d.nome)}</div><div class="dc-sub"><span class="r-${d.rar}">${d.rar}</span> · grade ${grade(d).g}</div></div><div class="dc-n"><b>${nota(d)}</b><span>nota</span></div></div>
+  return`<div class="grid g-dogs">${dogs.map(d=>`<article class="card"><div class="dc-top" data-tier="${tier(d)}"><canvas data-thumb="${d.coat}" width="100" height="64"></canvas><div style="min-width:0"><div class="dc-name">${esc(d.nome)}</div><div class="dc-sub"><span class="r-${d.rar}">${d.rar}</span> · grade ${grade(d).g}</div></div><div class="dc-n"><b>${nota(d)}</b><span>nota</span></div></div>
   <div class="stats" style="margin-top:12px">${STATS.map(([k,f])=>`<div class="st"><span>${f}</span><div class="bar"><i style="width:${d.s[k]}%"></i></div>${rkv(d.s[k])}</div>`).join("")}</div>
   <p class="dc-sub" style="margin:10px 0 0">${d.vit||0} vitórias em ${d.corr||0} corridas</p></article>`).join("")}</div>`;
 }

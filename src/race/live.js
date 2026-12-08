@@ -126,7 +126,7 @@ export function liveTick(dt){
       o.sun.position.set(fx+20,40,25);o.sun.target.position.set(fx,0,0);
       if(Lv.cam==="tv"){if(lead>L-28&&Lv.phase==="correndo")camTo(o.cam,L+2.5,2.1,8.5,L-3,.6,0,dt,3);else camTo(o.cam,fx-4,3.6,14.5,fx+1.5,.5,-.6,dt,4)}
       else if(Lv.cam==="aerea")camTo(o.cam,fx-13,9.5,7,fx+5,0,0,dt,3);
-      else camTo(o.cam,fx-9,1.6,1.2,fx+4,.6,0,dt,4);
+      else camTo(o.cam,fx-6.5,1.15,-5.3,fx+4,.55,.8,dt,4);
     }
     commentary(lead);
     if(Lv.phase==="correndo"&&Lv.order.length===6){Lv.phase="desacelera";Lv.endT=0;finishRace()}

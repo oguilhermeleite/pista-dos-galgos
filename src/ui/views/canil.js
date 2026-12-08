@@ -12,7 +12,7 @@ export function vCanil(){
   return`<div class="sect"><div><div class="eyebrow">Noite ${S.dia} · ${S.dogs.length} de ${capacidade()} vagas</div><h1 class="h-serif h-l">Meu canil</h1><p class="lead">Seus galgos, a condição de cada um e quem está pronto para correr hoje. Toque em um galgo para abrir a ficha.</p></div>
   <div class="push"><button class="btn" data-act="novodia">Encerrar a noite</button><button class="btn gold" data-nav="programa">Ver programa</button></div></div>
   ${S.dogs.length?`<div class="grid g-dogs">${S.dogs.map(d=>`<article class="card dogcard" data-open="${d.id}" tabindex="0">
-    <div class="dc-top" data-tier="${tier(d)}"><canvas data-thumb="${d.coat}" width="72" height="48"></canvas><div style="min-width:0"><div class="dc-name">${esc(d.nome)}</div><div class="dc-sub"><span class="r-${d.rar}">${d.rar}</span> · ${d.sexo} · ${d.idade} anos</div></div><div class="dc-n"><b>${nota(d)}</b><span>Grade ${grade(d).g}</span></div></div>
+    <div class="dc-top" data-tier="${tier(d)}"><canvas data-thumb="${d.coat}" width="100" height="64"></canvas><div style="min-width:0"><div class="dc-name">${esc(d.nome)}</div><div class="dc-sub"><span class="r-${d.rar}">${d.rar}</span> · ${d.sexo} · ${d.idade} anos</div></div><div class="dc-n"><b>${nota(d)}</b><span>Grade ${grade(d).g}</span></div></div>
     ${dogMeters(d)}
     <div class="row" style="justify-content:space-between">${statusChip(d)}<span class="dc-sub">${d.vit||0} vitórias em ${d.corr||0} corridas</span></div></article>`).join("")}</div>`:`<div class="empty">Seu canil está vazio. Abra um pacote ou arremate um galgo no leilão.</div>`}`;
 }
